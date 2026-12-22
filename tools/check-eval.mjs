@@ -87,19 +87,22 @@ try {
       const completed=c?.lastAction===expected[name] && c.events.some(e=>e.type==='write_verified');
       const ok={
         slot:ship.next_attempt?.date===run.date && ship.next_attempt.slot==='evening',
-        prepaid:ship.payment_mode?.toLowerCase()==='prepaid',
+        prepaid:(ship.payment_mode==='PREPAID' && c?.status==='resolved') ||
+          (ship.payment_mode==='PREPAID_PENDING' && c?.status==='payment_pending' &&
+           !!ship.payment_link && ship.timeline?.some(e=>e.event==='PAYMENT_LINK_SENT')),
         return:/rto|return/i.test(ship.status),
         address:ship.address?.line1==='Flat 21, Demo Road' && ship.address.landmark==='Test Garden',
         stop:ship.opted_out===true && silent
       }[name];
       run.result={greeting:run.greeting,reply:run.reply,agentVerified:completed,
         verified:!!(ok && completed && run.greeting && run.reply && ship.awb===run.awb),timeline:ship.timeline?.length};
+      if(name==='prepaid') run.result.paymentPending=c?.status==='payment_pending';
       checks[name]=run.result;
       save();
     } catch(e) {checks[name]={stage,verified:false,status:e.status||(/^endpoint_\d+$/.test(e.message)?e.message:'unavailable')};}
-    writeFileSync(report,JSON.stringify(checks,null,2));
     console.log(name, checks[name].verified ? 'verified' : 'needs review');
   }
+  writeFileSync(report,JSON.stringify(checks,null,2));
   if(Object.values(checks).some(x=>!x.verified)) process.exitCode=1;
 } catch {console.error('Live check could not start. Original local sandbox state is required.');process.exitCode=1;}
 finally {db.close();}

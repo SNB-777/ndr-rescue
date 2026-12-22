@@ -37,6 +37,12 @@ The SQLite adapter and D1 use the same SQL. Each short case is one encrypted JSO
 
 The table above describes logical records. The quota table reserves up to 30 attempts over a rolling minute per tenant using an atomic SQL statement. Retries count against the same quota. The standalone transport probe uses a single-process gate. Before enabling the operator console, enforce ownership and takeover on every channel.
 
+## Prepaid handoff
+
+After confirmation the agent sends one payment-mode operation. The sandbox can keep the shipment in NDR while setting payment_mode to PREPAID_PENDING. A matching AWB, that mode, and either a link or a PAYMENT_LINK_SENT event verify the request. If the write response lacks evidence, read the shipment before deciding. Inconclusive evidence goes to the desk.
+
+The chat records the requested prepaid outcome for evaluation. The case remains in payment_pending, with no resolution timestamp. It is excluded from completed resolutions, successful payments and verified deliveries. The TMS owns the link. The application never copies it into the chat or event history. A repeat confirmation cannot request a second link. STOP still applies. Automatic follow-up on settlement requires a later TMS status check.
+
 ## Evaluator contract
 
 Enable only with the deployment flag. POST /api/eval/conversations accepts awb and tms_api_key, fetches the matching NDR in that tenant and returns conversation_id plus messages. POST /api/eval/conversations/{id}/messages accepts text and waits for the actions for that turn before returning messages. Each reply is an object with a text field. Route both through the same workflow as chat. Isolate evaluator data from public demo views.

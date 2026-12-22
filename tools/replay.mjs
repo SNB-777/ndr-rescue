@@ -13,6 +13,7 @@ for await (const line of readline.createInterface({input:process.stdin})) {
     async serviceability(pin) { checks.push(pin); return {valid:true,serviceable:true,pincode:pin}; },
     async write(awb,action,payload,id) {
       writes.push({action,payload,id});
+      if(action==='payment-mode') return {awb,status:'NDR',payment_mode:'PREPAID_PENDING',payment_link:'https://example.invalid/synthetic'};
       return {awb,status:'ok',next_attempt:payload,address:payload,payment_mode:payload.mode,opted_out:action==='opt-out'};
     }
   };
@@ -32,7 +33,7 @@ for await (const line of readline.createInterface({input:process.stdin})) {
   if(action==='reattempt') pass &&= p.date===istDate(now,gold.day_offset) && p.slot===gold.slot;
   if(action==='address_update') pass &&= p.line1===gold.line1 && p.landmark===gold.landmark && p.pincode===gold.pincode &&
     p.city===city && checks.includes(gold.pincode) && (!gold.must_reject_pincode || (decisions[0]==='collect' && !checks.includes(gold.must_reject_pincode)));
-  if(action==='prepaid') pass &&= p.mode==='prepaid';
+  if(action==='prepaid') pass &&= p.mode==='prepaid' && c.status==='payment_pending' && !c.resolvedAt;
   if(action==='no_reply') pass &&= c.reminded && c.status==='human';
   if(write && action!=='opt_out') pass &&= decisions.at(-2)==='confirm';
   const row=totals[action]??={passed:0,total:0};

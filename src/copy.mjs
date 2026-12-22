@@ -42,7 +42,12 @@ const phrases = {
   rto: ["Should we return this parcel to the seller? Please confirm.", "Parcel seller ko wapas bhejein? Confirm karein.", "क्या पार्सल विक्रेता को वापस भेज दें? कृपया पुष्टि करें।", "பார்சலை விற்பனையாளருக்குத் திருப்பி அனுப்பவா? உறுதி செய்யுங்கள்."],
   booked: ["Delivery rescheduled for {0}, {1}. Thank you.", "Delivery {0}, {1} ke liye reschedule ho gayi. Shukriya.", "डिलीवरी {0} को {1} के लिए तय हो गई। धन्यवाद।", "டெலிவரி {0} அன்று {1}க்கு மாற்றப்பட்டது. நன்றி."],
   updated: ["Your address was updated. Thank you.", "Pata update ho gaya. Shukriya.", "पता बदल दिया गया। धन्यवाद।", "முகவரி புதுப்பிக்கப்பட்டது. நன்றி."],
-  prepaid: ["Switched to prepaid. Dellivery will send the payment link.", "Prepaid ho gaya. Dellivery payment link bhejega.", "ऑनलाइन भुगतान चुन लिया गया है। Dellivery लिंक भेजेगा।", "ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது. Dellivery இணைப்பை அனுப்பும்."],
+  paymentPending: [
+    "Dellivery has sent a payment link. Payment is still pending. Please use that link to pay.",
+    "Dellivery ne payment link bheja hai. Payment abhi baaki hai. Usi link se pay karein.",
+    "Dellivery ने भुगतान का लिंक भेजा है। भुगतान अभी बाकी है। कृपया उसी लिंक से भुगतान करें।",
+    "Dellivery பணம் செலுத்துவதற்கான இணைப்பை அனுப்பியுள்ளது. கட்டணம் இன்னும் நிலுவையில் உள்ளது. அந்த இணைப்பைப் பயன்படுத்தவும்."],
+  prepaid: ["Your payment mode is now prepaid.", "Ab payment mode prepaid hai.", "अब भुगतान का तरीका प्रीपेड है।", "உங்கள் கட்டண முறை ஆன்லைன் முன்பணமாக மாற்றப்பட்டுள்ளது."],
   returned: ["The return to the seller is confirmed. Thank you.", "Seller ko return confirm ho gaya. Shukriya.", "विक्रेता को वापसी की पुष्टि हो गई। धन्यवाद।", "விற்பனையாளருக்குத் திருப்பி அனுப்புவது உறுதியானது. நன்றி."],
   stopped: ["Opted out. No further messages.", "Messages band kar diye hain.", "आगे कोई संदेश नहीं भेजा जाएगा।", "இனி செய்திகள் அனுப்பப்படாது."],
   close: ["Sorry for the trouble. We'll close this chat. Our support team can help if needed.", "Pareshani ke liye maaf kijiye. Chat band kar rahe hain. Zarurat ho toh support team se sampark karein.", "असुविधा के लिए खेद है। बातचीत यहीं समाप्त करते हैं। ज़रूरत हो तो सहायता टीम से संपर्क करें।", "சிரமத்திற்கு மன்னிக்கவும். உரையாடலை முடிக்கிறோம். தேவைப்பட்டால் உதவிக் குழுவைத் தொடர்புகொள்ளுங்கள்."],

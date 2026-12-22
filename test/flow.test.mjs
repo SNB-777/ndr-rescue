@@ -245,6 +245,11 @@ test('Tamil prepaid request needs explicit confirmation and a verified mode chan
 test('payment readback distinguishes a lost successful write from an unchanged COD case',async t=>{
   for (const [readback,expected] of [
     [{payment_mode:'prepaid'},'resolved'],
+    [{payment_mode:'PREPAID_PENDING',timeline:[{event:'PAYMENT_LINK_SENT'}]},'payment_pending'],
+    [{payment_mode:'PREPAID_PENDING',payment_link:'https://example.invalid/test'},'payment_pending'],
+    [{payment_mode:'PREPAID_PENDING',timeline:[{event:'DELIVERY_FAILED'}]},'human'],
+    [{payment_mode:'PREPAID_PENDING',payment_link:'https://example.invalid/test',awb:'OTHER'},'human'],
+    [{payment_mode:'COD',timeline:[{event:'PAYMENT_LINK_SENT'}]},'human'],
     [{payment_mode:'PREPAID',awb:'OTHER'},'human'],
     [{payment_mode:'COD',timeline:[{event:'created'},{event:'unrelated'}]},'human'],
     [{payment_mode:'unknown'},'human']
@@ -257,4 +262,25 @@ test('payment readback distinguishes a lost successful write from an unchanged C
     await f.msg(id,'yes');
     assert.equal(f.writes.length,1);
   }
+});
+
+test('a pending payment is a verified link request, not a resolved delivery or a payment receipt',async t=>{
+  const url='https://example.invalid/private-payment-token';
+  const f=fixture(t,{reason:'COD_NOT_READY',lang:'ta',response:{
+    status:'NDR',payment_mode:'PREPAID_PENDING',payment_link:url
+  }});
+  const {conversation_id:id}=await f.start();
+  await f.msg(id,'ஆன்லைனில் செலுத்தலாமா?');
+  const reply=await f.msg(id,'ஆம்');
+  assert.match(reply.messages[0].text,/நிலுவையில்/);
+  const c=await f.get(id);
+  assert.equal(c.status,'payment_pending');
+  assert.equal(c.resolvedAt,undefined);
+  assert.equal(c.lastAction,'prepaid');
+  assert.ok(c.events.some(e=>e.type==='write_verified' && e.detail==='payment-mode'));
+  assert.ok(!JSON.stringify(c).includes(url));
+  await f.msg(id,'ஆம்');
+  assert.equal(f.writes.length,1);
+  await f.msg(id,'STOP');
+  assert.equal((await f.get(id)).status,'stopped');
 });

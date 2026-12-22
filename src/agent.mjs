@@ -140,12 +140,23 @@ export async function turn(c, input, tms, now) {
   return respond(c,'redirect','redirect');
 }
 
+// The TMS accepts a switch before the customer pays. Store only the state,
+// never the payment URL. A write response may omit the shipment timeline.
+function paymentState(ship) {
+  const mode=typeof ship.payment_mode==='string' ? ship.payment_mode.trim().toUpperCase() : '';
+  if (mode==='PREPAID') return 'prepaid';
+  if (mode!=='PREPAID_PENDING') return null;
+  const link=typeof ship.payment_link==='string' && ship.payment_link.trim().length>0;
+  const sent=Array.isArray(ship.timeline) && ship.timeline.some(row=>row?.event==='PAYMENT_LINK_SENT');
+  return link || sent ? 'payment_pending' : null;
+}
+
 function matches(op,ship) {
   const p=op.payload;
   switch(op.action) {
     case 'reattempt': return ship.next_attempt?.date===p.date && ship.next_attempt?.slot===p.slot;
     case 'address': return Object.entries(p).every(([k,v])=>ship.address?.[k]===v);
-    case 'payment-mode': return ship.payment_mode?.toLowerCase()==='prepaid';
+    case 'payment-mode': return paymentState(ship)!==null;
     case 'rto': return /^rto(?:_confirmed|_initiated)?$/i.test(ship.status);
     case 'opt-out': return ship.opted_out===true;
     default: return false;
@@ -156,14 +167,17 @@ function matches(op,ship) {
 export async function finish(c,tms,now) {
   const op=c.pending;
   let verified=false;
+  let evidence;
   try {
     const result=await tms.write(c.awb,op.action,op.payload,op.id);
+    evidence=result;
     verified=result?.awb===c.awb && (matches(op,result) ||
       (op.action==='address' || op.action==='rto') && typeof result.status==='string');
   } catch { /* Reconcile below. */ }
   if (!verified) {
     try {
       const snapshot=await tms.shipment(c.awb);
+      evidence=snapshot;
       verified=snapshot?.awb===c.awb && matches(op,snapshot);
     } catch { /* Leave evidence for the desk. */ }
   }
@@ -174,6 +188,11 @@ export async function finish(c,tms,now) {
     return op.action==='opt-out' ? respond(c,'opt_out','stopped') : respond(c,'handoff','uncertain');
   }
   c.pending=null;
+  if (op.action==='payment-mode' && paymentState(evidence)==='payment_pending') {
+    c.status='payment_pending';
+    event(c,now,'payment_link_sent','awaiting_payment');
+    return respond(c,'prepaid','paymentPending');
+  }
   c.resolvedAt=now;
   if (op.action==='reattempt') return respond(c,'reattempt','booked',op.payload.date,say(c.lang,op.payload.slot));
   const map={'opt-out':['opt_out','stopped'],address:['address_update','updated'],'payment-mode':['prepaid','prepaid'],rto:['rto','returned']};
