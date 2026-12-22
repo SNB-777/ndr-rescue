@@ -60,23 +60,33 @@ async function api(body) {
   if(!r.ok) throw new Error(errors[data.error]||'Unable to complete request. Please refresh.');
   return data;
 }
+let requestNumber=0;
 async function refresh(force=false) {
   if(refreshing&&!force) return;
+  const request=++requestNumber;
   refreshing=true;
   try {
     const data=await api();
+    if(request!==requestNumber)return;
     const key=JSON.stringify(data);
     live=data.scope==='ops';canConnect=data.canConnect;
     $('#connected').className='badge ok';$('#connected').textContent='Live';
     if(key===last&&!force){renderQueue();return;}
+    const previous=current();
     last=key;records=data.cases;total=data.total;
     $('#modeText').textContent=live?'Sandbox':'Practice';
     $('#new span').textContent=live?'Import NDR':'New scenario';
-    render();
+    // Background changes to other shipments should not disturb typing or scrolling.
+    if(!force && previous && JSON.stringify(previous)===JSON.stringify(current())){
+      renderMetrics();renderQueue();
+    }else{
+      render();
+    }
   } catch(e) {
+    if(request!==requestNumber)return;
     $('#connected').className='badge bad';$('#connected').textContent='Offline';
     if(force) throw e;
-  } finally {refreshing=false;}
+  } finally {if(request===requestNumber)refreshing=false;}
 }
 async function act(body) {
   if(busy)return;
@@ -85,6 +95,7 @@ async function act(body) {
     const data=await api(body);
     if(['new','import','sync'].includes(body.action)){
       resetFilters();offset=0;chosen=data.id;closeModal();
+      $('#workspace').classList.toggle('opened',!!data.id);
       if(body.action==='sync'){page=data.next||1;notice(data.opened+' sandbox records checked.');}
     }
     if(body.action==='operator'||body.action==='customer'){
@@ -113,7 +124,7 @@ function renderMetrics(){
     return `<div class="plot"><div class="row"><span>${name}</span><b>${n}</b></div><div class="track"><div style="width:${n*100/(records.length||1)}%"></div></div></div>`;
   }).join('')}</div>`;
   $('#analysis').innerHTML=chart('Why delivery failed','reason',reasons)+chart('Current outcomes','status',statuses)+chart('Conversation language','lang',langs)+
-    `<div class="insight"><h2>What needs attention?</h2><p>${records.filter(c=>c.status==='human').length} cases need a person. ${records.filter(c=>c.status==='payment_pending').length} are waiting for payment.</p><p>${rescued} of ${contacted} contacted cases have a verified reattempt or address update. A payment link alone does not count.</p><p>Resolution time includes confirmed returns and excludes open cases. All metrics use the current page.</p><button data-act="attention">Review handoffs</button></div>`;
+    `<div class="insight"><h2>What needs attention?</h2><p>Human review needed in ${records.filter(c=>c.status==='human').length} cases. Pending payments · ${records.filter(c=>c.status==='payment_pending').length}</p><p>${rescued} of ${contacted} contacted cases have a verified reattempt or address update. A payment link alone does not count.</p><p>Resolution time includes confirmed returns and excludes open cases. All metrics use the current page.</p><button data-act="attention">Review handoffs</button></div>`;
 }
 function renderQueue() {
   $('#count').textContent=visible().length;
@@ -170,22 +181,41 @@ function renderThread(){
     <div><h2 class="clip">${esc(alias(c))}</h2>${small(langs[c.lang]+' · '+c.awb)}</div></div>
     <div class="actions">${(human&&!c.uncertain)||canTake?`<button class="toggle" data-act="${human?'resume':'take'}"><i>${icon(human?'bot':'user')}</i>${human?'Resume agent':'Take over'}</button>`:''}
     <button class="icon more" data-act="details" aria-label="Shipment details">${icon('info')}</button></div>`;
-  $('#messages').innerHTML=bubbles(c);scrollEnd($('#messages'));
+  $('#messages').innerHTML=bubbles(c);
   const label=human?'Operator in control':canTake?'Agent active':statuses[c.status];
   $('#controls').innerHTML=`<div class="row"><div><div class="agentline">${icon(human?'user':canTake?'bot':'check')}${esc(label)}</div>${small(c.proposal?'Waiting for confirmation':human?'Automated replies are paused':reasons[c.reason])}</div><button class="primary" data-act="phone">${icon('phone')}Customer chat</button></div>`+(human?'<div style="height:10px"></div>'+compose('operator'):'');
   if(human){$('#operatorText').value=draft;$('#operatorText').dataset.id=c.id;}
   $('#details').innerHTML=details(c);
+  // The operator composer changes the height available for messages.
+  scrollEnd($('#messages'));
 }
 function render() {
   const before=chosen;
-  if(!visible().some(c=>c.id===chosen)) chosen=visible()[0]?.id;
+  const focused=document.activeElement;
+  const editing=focused.matches('#operatorText,#chatText');
+  // A reply can resolve a filtered case. Keep its receipt in the open chat.
+  if(!(dialog==='phone'&&current())&&!visible().some(c=>c.id===chosen)) chosen=visible()[0]?.id;
+  if(!chosen)$('#workspace').classList.remove('opened');
   renderMetrics();renderQueue();renderThread();
   if(dialog==='phone'&&$('#modal').open) { if(current()&&before===chosen) phone();else closeModal(); }
+  if(editing && before===chosen){
+    const input=document.getElementById(focused.id);
+    if(input){
+      input.focus({preventScroll:true});
+      input.setSelectionRange(focused.selectionStart,focused.selectionEnd);
+    }
+  }
 }
 function resetFilters(){tab='All';state=reason=$('#search').value='';}
 
 const modal=$('#modal');
-function closeModal(){dialog='';document.body.append($('#notice'));modal.close();modal.innerHTML='';}
+function closeModal(){
+  const wasChat=dialog==='phone';
+  dialog='';document.body.append($('#notice'));modal.close();modal.innerHTML='';
+  if(wasChat&&!visible().some(c=>c.id===chosen)){
+    $('#workspace').classList.remove('opened');render();
+  }
+}
 function show(kind,title,html) {
   dialog=kind;
   document.body.append($('#notice'));
@@ -198,7 +228,7 @@ function phone(){
   document.body.append($('#notice'));
   const canReply=['waiting','human','payment_pending'].includes(c.status);
   const quick=c.status==='human'?[]:c.status==='payment_pending'?['STOP']:c.proposal?
-    [{en:'Yes',hi:'हाँ',hinglish:'Haan',ta:'ஆம்'}[c.lang],'No','STOP']:
+    [...{en:['Yes','No'],hi:['हाँ','नहीं'],hinglish:['Haan','Nahi'],ta:['ஆம்','இல்லை']}[c.lang],'STOP']:
     ({CUSTOMER_NOT_REACHABLE:['Tomorrow morning','Kal shaam ko'],ADDRESS_ISSUE:['Flat 21, Lake Road, near City Park, pincode 411021'],
       CUSTOMER_REFUSED:['Return the parcel','Kal subah aana'],COD_NOT_READY:['Can I pay online?','ஆன்லைனில் செலுத்தலாமா?'],
       FUTURE_DELIVERY_REQUESTED:['कल सुबह','Tomorrow evening']})[c.reason]||[];
@@ -232,6 +262,7 @@ function switchView(showInsights) {
   $('#workspace').hidden=insights;$('#analysis').hidden=!insights;
   $('h1').textContent=insights?'Insights':'Rescue inbox';
   if(!insights)renderThread();
+  window.scrollTo(0,0);
 }
 function filters(){
   show('filter','Filter conversations',form('filter',select('reason','Failure reason',reasons,reason,true)+select('state','Status',statuses,state,true),'Apply','<button type="button" data-act="reset">Reset</button>'));
@@ -256,7 +287,7 @@ modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.tab){tab=b.dataset.tab;state='';render();return;}
-  if(b.dataset.id){chosen=b.dataset.id;$('#workspace').classList.add('opened');render();return;}
+  if(b.dataset.id){chosen=b.dataset.id;$('#workspace').classList.add('opened');render();window.scrollTo(0,0);return;}
   if(b.dataset.quick){await act({action:'customer',id:chosen,text:b.dataset.quick});return;}
   const a=b.dataset.act;
   try {
@@ -287,8 +318,8 @@ document.addEventListener('submit',async e=>{
     auth=values.token;offset=0;resetFilters();
     try{await refresh(true);closeModal();}catch(err){auth='';notice(err.message);await refresh();}
   } else {
-    switchView(false);await act({action:f.dataset.form,...values});$('#workspace').classList.add('opened');
+    switchView(false);await act({action:f.dataset.form,...values});
   }
 });
 refresh(true).catch(e=>notice(e.message));
-setInterval(()=>{if(!document.hidden&&!busy&&!['INPUT','SELECT'].includes(document.activeElement.tagName))refresh()},8000);
+setInterval(()=>{if(!document.hidden&&!busy)refresh()},8000);

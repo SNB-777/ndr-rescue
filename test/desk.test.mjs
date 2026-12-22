@@ -64,6 +64,29 @@ test('takeover pauses automation, records both sides and invalidates the stale p
   await request({action:'customer',id,text:'Yes'});
   assert.equal((await selected()).status,'resolved');
 });
+test('Hindi customer declines after one reminder, then confirms only the revised time',async t=>{
+  const {browser,advance,sweep}=setup(t);
+  const request=browser();
+  await request();
+  const {id}=await request({action:'new',reason:'FUTURE_DELIVERY_REQUESTED',lang:'hi'});
+  const selected=async()=>(await request()).cases.find(c=>c.id===id);
+  const send=text=>request({action:'customer',id,text});
+  advance(31*60000);
+  await sweep();
+  assert.equal((await selected()).reminded,true);
+  await send('कल सुबह');
+  assert.equal((await selected()).proposal,'reattempt');
+  await send('नहीं');
+  assert.equal((await selected()).proposal,undefined);
+  await send('कल शाम को आना');
+  assert.equal((await selected()).events.some(e=>e.type==='write_requested'),false);
+  await send('हाँ');
+  const c=await selected();
+  assert.equal(c.status,'resolved');
+  assert.equal(c.lang,'hi');
+  assert.equal(c.events.filter(e=>e.type==='write_verified').length,1);
+  assert.match(c.events.at(-1).detail,/शाम/);
+});
 test('a fresh practice scenario handles STOP while the operator is active',async t=>{
   const {browser}=setup(t);
   const request=browser();

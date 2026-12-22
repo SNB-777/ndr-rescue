@@ -117,4 +117,31 @@ dialog #notice{position:sticky;bottom:0;transform:none;max-width:100%;border-rad
 @media(max-width:1120px){#workspace{grid-template-columns:286px minmax(0,1fr)}#details{display:none}#person .more{display:inline-flex}.kpi{padding:13px;gap:9px}.kpi strong{font-size:23px}.kpi .hint{display:none}#workspace{height:max(500px,calc(100dvh - 302px))}}
 @media(max-width:820px){.frame{width:96%}#workspace{grid-template-columns:260px minmax(0,1fr)}.symbol{width:32px;height:32px}.kpi{padding:10px}.kpi small{font-size:11px}.kpi strong{font-size:20px}#metrics{gap:7px}#person{padding:12px}.identity .avatar{width:32px;height:32px}#person button{padding:6px}.case{padding:13px 10px}#tabs{gap:10px}#messages{padding:16px}#person .toggle i{display:none}}
 @media(max-width:680px){.bar{height:55px}.brand{font-size:19px;gap:6px}.brand img{width:28px;height:28px}nav{margin-left:12px;gap:6px}.nav{font-size:12px;gap:3px}.nav svg{display:none}.profile{display:none}#mode{padding:6px;font-size:12px;gap:3px}#mode svg{width:14px}.frame{width:94%}.heading{margin:15px 0 12px;gap:5px}h1{font-size:21px}.title{gap:5px}.title .badge{font-size:10px;padding:2px 5px}.actions{gap:5px}.heading button{font-size:12px;padding:6px 8px}.heading #refresh{display:none}
-#metrics{grid-template-columns:1fr 1fr;margin-bottom:12px}.kpi{gap:9px}.kpi .symbol{height:28px;width:28px;border-radius:8px}#workspace{display:flex;flex-direction:column;height:max(470px,calc(100dvh - 270px))}#thread,.opened .cases{display:none}.opened #thread{display:flex;flex:1}.cases{border:0;flex:1}#person .back{display:inline-flex}.identity .avatar{display:none}#person .identity{gap:4px}#person h2{font-size:14px}.meta{font-size:11px}#analysis{grid-template-columns:1fr}.phone{height:88dvh}.phone .identity .avatar{display:inline-grid}#controls{padding:12px}#controls .primary{width:100%}.modalBody{padding:17px}#controls .compose button{width:40px}.compose input{font-size:16px}#tabs{gap:20px}}
+#metrics{grid-template-columns:1fr 1fr;margin-bottom:12px}.kpi{gap:9px}.kpi .symbol{height:28px;width:28px;border-radius:8px}#workspace{display:flex;flex-direction:column;height:max(360px,calc(100dvh - 285px))}#thread,.opened .cases{display:none}.opened #thread{display:flex;flex:1}.cases{border:0;flex:1}#person .back{display:inline-flex}.identity .avatar{display:none}#person .identity{gap:4px}#person h2{font-size:14px}.meta{font-size:11px}#analysis{grid-template-columns:1fr}.phone{height:88dvh}.phone .identity .avatar{display:inline-grid}#controls{padding:12px}#controls .primary{width:100%}.modalBody{padding:17px}#controls .compose button{width:40px}.compose input{font-size:16px}#tabs{gap:20px}
+  main:has(#workspace.opened:not([hidden])) :is(.heading,#metrics){display:none}
+  #workspace.opened{height:max(330px,calc(100dvh - 78px));margin-top:10px}
+  #person{padding:8px;min-height:60px;gap:4px}
+  #person .meta{overflow-wrap:anywhere}
+  .bar{gap:4px}nav{margin-left:4px}
+}
+/* Keep both reply controls within a short laptop viewport. */
+@media(min-width:681px) and (max-height:850px){
+  .bar{height:52px}.heading{margin:12px 0}h1{font-size:23px}
+  #metrics{margin-bottom:12px}.kpi{padding:10px 14px}.kpi strong{font-size:21px}
+  #workspace{height:max(365px,calc(100dvh - 230px))}
+  #person{min-height:60px;padding:9px 14px}
+  #controls{padding:10px 14px}#messages{gap:10px;padding:14px 18px}
+  .bubble{gap:5px}.msg{padding:9px 12px}
+  .block{padding:13px 16px}.block h2{margin-bottom:10px}.block .row{margin-bottom:8px}
+  .case{padding:12px}.tools{padding:9px 13px 0}
+  footer{margin:8px 0}
+}
+@media(max-width:380px){
+  .brand img,#mode i:first-child,.heading #new i{display:none}
+  #mode,.nav{padding-inline:3px}.heading h1{font-size:18px}
+  .kpi{padding:8px;gap:5px}.kpi .symbol{display:none}
+}
+@media(max-height:460px){
+  .phone{height:94dvh}.phone .row,.phone form{padding:6px 10px}
+  .phoneLog{padding:10px}.suggestions{margin-bottom:4px}
+}
