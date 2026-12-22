@@ -1,0 +1,6 @@
+interface:
+  display_name: "Relay Hackathon Judge"
+  short_description: "Audit live evidence and rehearse the FDE walkthrough"
+  default_prompt: "Use $relay-judge to identify the biggest judging risks and the next fix for Relay."
+policy:
+  allow_implicit_invocation: true

@@ -74,3 +74,5 @@ See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 22 December 2026 - ChatGPT/Codex implemented the operator and customer views, practice fixtures, sandbox access controls and integration tests. The isolated live report was checked separately from the practice fixtures. Initial checks covered HTTP responses and local rendering logic.
 
 22 December 2026 - Codex exercised the local practice UI in Brave and reviewed screenshots. The fixes keep a confirmation visible when a shipment leaves the Active filter, fit chat controls on short screens, and scroll to the latest message after sizing the operator input. Background updates can now arrive while typing. A Hindi regression test checks that a declined morning slot produces no write and only the confirmed evening slot is applied. All 36 automated tests passed.
+
+22 December 2026 - Codex added project instructions for UI review and rubric checks. They guide development only. The deployed agent has no dependency on these files.
