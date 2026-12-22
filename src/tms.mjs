@@ -66,7 +66,7 @@ export function client(key, { gate = localGate(), send = fetch, wait = sleep,
       if (status && status !== 429 && status < 500) throw new TmsError('rejected', status);
       const floor = retryDelay(response?.headers.get('Retry-After'), now());
       const delay = Math.max(floor, 400 * (2 ** attempt) + Math.floor(random() * 200));
-      if (status === 429 || floor) gate.defer(delay);
+      if (status === 429 || floor) await gate.defer(delay);
       if (attempt === 3 || delay > 65_000) {
         throw new TmsError(write ? 'verify_write' : 'retry_later', status, delay);
       }

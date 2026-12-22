@@ -1,0 +1,109 @@
+import {openCase, event, turn, tick, finish} from './agent.mjs';
+import {identity, repository, sharedGate, Conflict} from './store.mjs';
+import {client} from './tms.mjs';
+import {normalized, optedOut} from './interpret.mjs';
+
+export class Problem extends Error {
+  constructor(status,code) { super(code); this.status=status; }
+}
+const replies = text => text ? [{text}] : [];
+function recordReply(c,at,reply) {
+  if (reply) event(c,at,'agent',reply);
+  return {messages:replies(reply)};
+}
+
+export function service(env, {clock=Date.now,makeClient=(key,tenant)=>client(key,{gate:sharedGate(env.DB,tenant,clock)})}={}) {
+  const store=repository(env.DB,env.CASE_SECRET);
+
+  async function start({awb,tms_api_key:key}) {
+    if (typeof awb!=='string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(awb) ||
+        typeof key!=='string' || !/^[!-~]{1,512}$/.test(key)) throw new Problem(400,'invalid_shipment_or_key');
+    const tenant=await identity('tenant',key);
+    const tms=makeClient(key,tenant);
+    const feed=await tms.ndr({awb});
+    const ndr=feed?.data?.find(row=>row.awb===awb && row.ndr_id);
+    if (!ndr) throw new Problem(404,'open_ndr_not_found');
+    const phone=String(ndr.customer?.phone||'').replace(/\D/g,'');
+    const contact=await identity(key,phone||awb);
+    const ndrKey=await identity(tenant,ndr.ndr_id);
+    const suppressed=await store.blocked(contact);
+    const shipment=suppressed ? null : await tms.shipment(awb);
+    if (!suppressed && shipment?.awb!==awb) throw new Problem(502,'shipment_mismatch');
+    const now=clock();
+    const c={...openCase(ndr,now),id:crypto.randomUUID(),key,tenant,contact,ndrKey};
+    event(c,now,'ndr_received',c.reason);
+    if (suppressed || shipment?.opted_out) {
+      await store.suppress(contact,now);
+      c.status='stopped'; c.intro=null; c.due=null;
+    } else recordReply(c,now,c.intro);
+    const actual=await store.create(c);
+    return {conversation_id:actual.id,messages:replies(actual.status==='waiting' && !suppressed && !shipment?.opted_out ? actual.intro : null)};
+  }
+
+  async function complete(c,tms) {
+    if (c.pending.action!=='opt-out' && await store.blocked(c.contact)) {
+      c.status='stopped'; c.pending=null; c.due=null;
+      await store.save(c);
+      return {messages:[]};
+    }
+    const text=await finish(c,tms,clock());
+    c.due=null;
+    const hidden=c.status!=='stopped' && await store.blocked(c.contact);
+    const result=recordReply(c,clock(),hidden ? null : text);
+    await store.save(c);
+    return result;
+  }
+
+  async function update(id, text, scheduled) {
+    const c=await store.get(id);
+    if (!c) throw new Problem(404,'conversation_not_found');
+    const now=clock();
+    if (scheduled && (!c.due || c.due>now)) return {messages:[]};
+    const tms=makeClient(c.key,c.tenant);
+    const stop=!scheduled && optedOut(normalized(text));
+    if (c.status==='stopped') return {messages:[]};
+    if (c.status==='writing' && !stop) {
+      if (c.due>now) throw new Problem(409,'write_in_progress');
+      // Crash recovery reuses the exact journaled operation, even across processes.
+      c.due=now+180000;
+      event(c,now,'resume',c.pending.action);
+      await store.save(c);
+      return complete(c,tms);
+    }
+    if (!stop && await store.blocked(c.contact)) {
+      c.status='stopped'; c.due=null; c.proposal=null;
+      await store.save(c);
+      return {messages:[]};
+    }
+    if (!stop && !scheduled && c.status!=='waiting') return {messages:[]};
+    if (!scheduled) event(c,now,'customer',text);
+    const reply=scheduled ? tick(c,now) : await turn(c,text,tms,now);
+    if (c.pending) {
+      if (c.pending.action==='opt-out') await store.suppress(c.contact,now);
+      event(c,now,'write_requested',c.pending.action);
+      c.due=now+180000;
+      await store.save(c); // No write can be dispatched until version and payload are durable.
+      return complete(c,tms);
+    }
+    const result=recordReply(c,now,reply);
+    await store.save(c);
+    return result;
+  }
+  return {
+    start,
+    async message(id,{text}) {
+      if(typeof text!=='string' || !text.trim() || text.length>1200) throw new Problem(400,'invalid_text');
+      try { return await update(id,text.trim(),false); }
+      catch(e) {
+        if (e instanceof Conflict && optedOut(normalized(text))) return update(id,text.trim(),false);
+        throw e;
+      }
+    },
+    async sweep() {
+      for(const {id} of await store.due(clock())) {
+        try { await update(id,null,true); }
+        catch(e) { if (!(e instanceof Conflict)) throw e; }
+      }
+    }
+  };
+}

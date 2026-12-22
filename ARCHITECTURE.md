@@ -1,6 +1,6 @@
 # Architecture decision · pilot
 
-**Status** Proposed deployment. The transport client and local sandbox probe exist. The remaining components describe the target.
+**Status** Local backend milestone. The evaluator, transport client, case persistence and reminder sweep exist. UI, polling and hosted deployment are planned.
 
 ```mermaid
 flowchart TD
@@ -10,7 +10,7 @@ flowchart TD
   Cron[Scheduled polling and reminders] --> Flow[Conversation workflow]
   API --> Flow
   Flow --> D1[(D1)]
-  Flow -->|Sanitized ambiguity only| AI[Language model]
+  Flow -->|Unclear intent| AI[Local intent classifier]
   Flow -->|Validated and confirmed operation| Client[TMS client]
   Client --> TMS[Hosted sandbox]
 ```
@@ -19,7 +19,9 @@ flowchart TD
 
 Serve the interface as static assets alongside one JavaScript Worker. Use Web APIs shared by Node and Workers. D1 holds the durable workflow. Scheduled events poll a bounded number of pages and pick up due reminders. Prefer this to hosting on an AWS plan ending 16 January, ahead of the required 31 January availability. Keep jobs small and measure CPU and daily query consumption on the free plan. Cache the feed cursor, revisit earlier pages and deduplicate by tenant and NDR because open cases can close during a scan.
 
-Use deterministic rules for opt-out, authorization, confirmation, calendar constraints and writes. Evaluate Workers AI and Gemini on sanitized multilingual requests before choosing the model. If redaction is uncertain or a model is unavailable, ask a constrained clarification or hand off. Never send the raw address or a full transcript.
+Use deterministic rules for opt-out, authorization, confirmation, calendar constraints and writes. A small local nearest-neighbour model compares character trigrams with independently authored phrases using the Dice coefficient. A weak match or a small gap between the leading classes results in abstention. The model may prompt for information or recommend handoff. It cannot issue a write. This keeps phone numbers, addresses and conversations out of external model APIs. The limitation is weak coverage of unfamiliar paraphrases. Compare against a hosted model only if a privacy-safe evaluation demonstrates value.
+
+The SQLite adapter and D1 use the same SQL. Each short case is one encrypted JSON snapshot containing its scoped TMS key, chat, events and pending operation. Only hashed lookup identifiers, status, due time, random ID and version are indexed outside the snapshot. A conditional version update prevents two confirmations committing at once. Scheduled work reclaims unfinished writes after three minutes. A lost response triggers retries with the saved operation ID and a read if needed. A case with uncertain outcome is held for human review. A failed opt-out still suppresses messages locally and needs TMS reconciliation. Both reminder intervals default to 30 minutes pending client confirmation.
 
 ## Data model and invariants
 
@@ -33,7 +35,7 @@ Use deterministic rules for opt-out, authorization, confirmation, calendar const
 | Event | Case sequence, time, actor, event type and safe detail |
 | Suppression | Tenant and protected contact identity, effective time and TMS sync state |
 
-For each confirmed operation persist the key and payload before the outbound call. Reuse both across retries and restarts. On ambiguous failure read the shipment and reconcile. Hold unresolved cases for review. Check ownership, opt-out and version before dispatch. Human takeover blocks automated replies and cancels scheduled reminders. Shared per-key admission control is necessary across Worker instances. The local probe's in-memory gate only covers one process.
+The table above describes logical records. The quota table reserves up to 30 attempts over a rolling minute per tenant using an atomic SQL statement. Retries count against the same quota. The standalone transport probe uses a single-process gate. Before enabling the operator console, enforce ownership and takeover on every channel.
 
 ## Evaluator contract
 
