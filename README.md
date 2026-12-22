@@ -2,7 +2,7 @@
 
 India AI Open · Forward Deployed Engineer · Build
 
-A pilot to recover failed cash-on-delivery shipments through multilingual web chat. The conversation engine, evaluator API and local persistence are ready for testing. The browser UI and hosted deployment are still in progress.
+A pilot to recover failed cash-on-delivery shipments through multilingual web chat. Relay is the operator inbox. It runs locally with a practice workspace and optional sandbox integration. Public deployment is pending.
 
 ## Run locally
 
@@ -12,7 +12,15 @@ Use Node.js 24. No dependency installation or credentials are needed for the off
 node --test
 ```
 
-To serve the evaluator on your own computer, run these commands in PowerShell from the repository root.
+To start the console, run `node --no-warnings tools/serve.mjs` from the repository root and open http://127.0.0.1:8787/. Keep the terminal open. No login or credentials are needed for practice.
+
+1. In the first case open **Customer chat**, change the slot to morning, then confirm. Inspect the updated timeline and recovery metric.
+2. Start a **New scenario**, choose the address issue and try the fictional address “Flat 21, Lake Road, near City Park, pincode 411021”. Try an invalid pin before correcting it.
+3. Choose **Take over**, send an operator message, then reply in Customer chat. Automatic responses stay paused until **Resume agent**. STOP still suppresses further messages.
+
+Practice uses ten fictional cases per browser session, up to ten extra scenarios and simulated TMS responses. Do not enter real personal details. To enable the separate sandbox workspace, set OPS_TOKEN to a long random operator secret and TMS_API_KEY to a dedicated sandbox key in the server environment before startup. Open the workspace menu and enter only the operator secret. Import an open AWB or manually sync a small page of open NDRs. Confirmations here change the sandbox. Keep evaluator and operator tenants separate. Only public assets are served from the public folder.
+
+To enable evaluator hooks locally, stop the server and run these commands in PowerShell from the repository root.
 
 ```powershell
 $env:ENABLE_EVAL = "true"
@@ -49,7 +57,8 @@ Keep the ignored `.local/` directory private. Its `probe-private.json` contains 
 - To exercise both evaluator routes with real sandbox writes, first run the probe, then run `node tools/check-eval.mjs`. It uses the same HTTP handler as the Worker and five new synthetic NDRs. A repeat invocation resumes from its local state. Cached results are not new tests. This does not test the hosted URL.
 - The sandbox reused one phone number across synthetic shipments in the test tenant. A new shipment created after STOP was correctly suppressed. Do not clear opt-outs. Run `node tools/check-eval.mjs --isolated` for a separate test tenant with STOP last. Subsequent invocations reuse that tenant. All live checks stay under the ignored .local directory. The offline checker test uses a temporary directory and mock network.
 - To inspect prepaid status read-only, run `node tools/inspect-prepaid.mjs` with the same optional `--isolated` flag. It omits shipment identifiers, free-text event details and payment URLs. A second timeline event alone does not establish a payment-mode change.
-- Pending work includes polling, the operator and customer interfaces, hosting, evaluation against the deployed URL and load checks. Voice calls are out of scope on the current free budget.
+- On 22 December the isolated run passed all five checks against the real sandbox through the local request handler. Each test shipment had two timeline entries after the action. Prepaid was verified as link sent and payment pending. The other checks covered rescheduling, return, address change and STOP.
+- Pending work includes unattended ingestion, browser visual review, hosting, evaluation against the deployed URL and load checks. Voice calls are out of scope on the current free budget.
 
 See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 
@@ -60,3 +69,5 @@ See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 22 December 2026 — ChatGPT/Codex implemented the local intent classifier, language templates, confirmation policy, encrypted case snapshots, quota handling, scheduler, evaluator endpoints and tests. The first replay passed 276/300. Inspecting failures exposed mixed-script characters and extra address prefixes. After fixes the replay passed 300/300. The runtime uses a small local nearest-neighbour classifier for ambiguous requests and deterministic controls for writes. No external LLM receives chat data.
 
 22 December 2026 — The first five live sandbox checks verified scheduling, return, address and opt-out. The prepaid case went to an operator. A participant-run read-only check showed PREPAID_PENDING with PAYMENT_LINK_SENT while shipment status remained NDR. ChatGPT/Codex corrected the state handling and the test fixture. The regression suite checks Tamil confirmation, lost responses, conflicting evidence and duplicate replies. Pending payments stay outside resolved metrics.
+
+22 December 2026 — ChatGPT/Codex implemented the operator and customer views, practice fixtures, sandbox access controls and integration tests. The isolated live report was checked separately from the practice fixtures. The console was checked with HTTP requests and a local rendering logic test. Visual review in a browser is still needed.

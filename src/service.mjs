@@ -12,7 +12,7 @@ function recordReply(c,at,reply) {
   return {messages:replies(reply)};
 }
 
-export function service(env, {clock=Date.now,makeClient=(key,tenant)=>client(key,{gate:sharedGate(env.DB,tenant,clock)})}={}) {
+export function service(env, {clock=Date.now,scope='eval',makeClient=(key,tenant)=>client(key,{gate:sharedGate(env.DB,tenant,clock)})}={}) {
   const store=repository(env.DB,env.CASE_SECRET);
 
   async function start({awb,tms_api_key:key}) {
@@ -30,13 +30,16 @@ export function service(env, {clock=Date.now,makeClient=(key,tenant)=>client(key
     const shipment=suppressed ? null : await tms.shipment(awb);
     if (!suppressed && shipment?.awb!==awb) throw new Problem(502,'shipment_mismatch');
     const now=clock();
-    const c={...openCase(ndr,now),id:crypto.randomUUID(),key,tenant,contact,ndrKey};
+    const c={...openCase(ndr,now),id:crypto.randomUUID(),key,tenant,contact,ndrKey,scope,
+      attempt:ndr.attempt_no,amount:ndr.cod_amount,remark:ndr.courier_remark,
+      alias:scope==='practice'?ndr.customer?.name:undefined};
     event(c,now,'ndr_received',c.reason);
     if (suppressed || shipment?.opted_out) {
       await store.suppress(contact,now);
       c.status='stopped'; c.intro=null; c.due=null;
     } else recordReply(c,now,c.intro);
     const actual=await store.create(c);
+    if((actual.scope??'eval')!==scope) throw new Problem(409,'case_in_another_channel');
     return {conversation_id:actual.id,messages:replies(actual.status==='waiting' && !suppressed && !shipment?.opted_out ? actual.intro : null)};
   }
 
@@ -57,13 +60,20 @@ export function service(env, {clock=Date.now,makeClient=(key,tenant)=>client(key
   async function update(id, text, scheduled) {
     const c=await store.get(id);
     if (!c) throw new Problem(404,'conversation_not_found');
+    if (!scheduled && (c.scope??'eval')!==scope) throw new Problem(404,'conversation_not_found');
     const now=clock();
     if (scheduled && (!c.due || c.due>now)) return {messages:[]};
-    const tms=makeClient(c.key,c.tenant);
+    // Never send simulation credentials or operations to the real transport service.
+    const tms=scheduled && c.scope==='practice' ? null : makeClient(c.key,c.tenant);
     const stop=!scheduled && optedOut(normalized(text));
     if (c.status==='stopped') return {messages:[]};
     if (c.status==='writing' && !stop) {
       if (c.due>now) throw new Problem(409,'write_in_progress');
+      if (!tms) {
+        c.status='human'; c.due=null; c.uncertain=c.pending; c.pending=null;
+        event(c,now,'handoff','simulation_interrupted');
+        await store.save(c); return {messages:[]};
+      }
       // Crash recovery reuses the exact journaled operation, even across processes.
       c.due=now+180000;
       event(c,now,'resume',c.pending.action);
@@ -72,6 +82,11 @@ export function service(env, {clock=Date.now,makeClient=(key,tenant)=>client(key
     }
     if (!stop && await store.blocked(c.contact)) {
       c.status='stopped'; c.due=null; c.proposal=null;
+      await store.save(c);
+      return {messages:[]};
+    }
+    if (!stop && !scheduled && c.status==='human') {
+      event(c,now,'customer',text);
       await store.save(c);
       return {messages:[]};
     }

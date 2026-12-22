@@ -12,10 +12,21 @@ if(!existsSync(keyPath)) writeFileSync(keyPath,randomBytes(32).toString('base64'
 const env={
   DB:database(local+'/cases.sqlite'),
   CASE_SECRET:readFileSync(keyPath,'utf8'),
+  OPS_TOKEN:process.env.OPS_TOKEN,
+  TMS_API_KEY:process.env.TMS_API_KEY,
   ENABLE_EVAL:process.env.ENABLE_EVAL ?? 'false'
 };
 const server=createServer(async (req,res)=>{
   try {
+    const path=new URL(req.url,'http://localhost').pathname;
+    const assets={'/':['index.html','text/html'],'/style.css':['style.css','text/css'],
+      '/app.js':['app.js','text/javascript'],'/mark.svg':['mark.svg','image/svg+xml']};
+    if(Object.hasOwn(assets,path) && req.method==='GET') {
+      const [file,type]=assets[path];
+      const data=readFileSync(new URL('../public/'+file,import.meta.url));
+      res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});
+      res.end(data);return;
+    }
     let size=0;
     const chunks=[];
     for await(const chunk of req) {
@@ -23,12 +34,12 @@ const server=createServer(async (req,res)=>{
       if(size>8192) { res.writeHead(413).end();return; }
       chunks.push(chunk);
     }
-    const request=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,
+    const request=new Request('http://'+req.headers.host+req.url,{method:req.method,headers:req.headers,
       body:size ? Buffer.concat(chunks):undefined});
     const result=await worker.fetch(request,env);
     res.writeHead(result.status,Object.fromEntries(result.headers));
     res.end(Buffer.from(await result.arrayBuffer()));
   } catch { res.writeHead(500).end(); }
 });
-server.listen(8787,'127.0.0.1',()=>console.log('Local evaluator at http://127.0.0.1:8787 • ENABLE_EVAL='+env.ENABLE_EVAL));
+server.listen(8787,'127.0.0.1',()=>console.log('Relay is ready. Open http://127.0.0.1:8787/ in your browser. Press Ctrl+C to stop.'));
 setInterval(()=>worker.scheduled(null,env).catch(()=>console.error('Scheduled check failed')),60000).unref();

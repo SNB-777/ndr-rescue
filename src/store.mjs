@@ -28,6 +28,13 @@ export function repository(db,secret) {
     return {...JSON.parse(new TextDecoder().decode(data)),version:row.version};
   }
   return {
+    async list(tenant,limit=20,offset=0) {
+      const rows=await sql('SELECT id,version,sealed FROM cases WHERE tenant=? ORDER BY rowid DESC LIMIT ? OFFSET ?',tenant,limit,offset).all();
+      return Promise.all(rows.results.map(unpack));
+    },
+    async count(tenant) {
+      return (await sql('SELECT count(*) AS total FROM cases WHERE tenant=?',tenant).first()).total;
+    },
     async get(id) {
       return unpack(await sql('SELECT * FROM cases WHERE id=?',id).first());
     },

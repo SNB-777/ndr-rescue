@@ -1,6 +1,6 @@
 # Architecture decision · pilot
 
-**Status** Local backend milestone. The evaluator, transport client, case persistence and reminder sweep exist. UI, polling and hosted deployment are planned.
+**Status** Local console milestone. The evaluator, transport client, case persistence, reminder sweep, chat and operator UI are implemented. Feed sync is manual. Scheduled ingestion and hosting remain planned.
 
 ```mermaid
 flowchart TD
@@ -11,6 +11,7 @@ flowchart TD
   API --> Flow
   Flow --> D1[(D1)]
   Flow -->|Unclear intent| AI[Local intent classifier]
+  Flow -->|Practice only| Fixture[Simulated transport]
   Flow -->|Validated and confirmed operation| Client[TMS client]
   Client --> TMS[Hosted sandbox]
 ```
@@ -22,6 +23,12 @@ Serve the interface as static assets alongside one JavaScript Worker. Use Web AP
 Use deterministic rules for opt-out, authorization, confirmation, calendar constraints and writes. A small local nearest-neighbour model compares character trigrams with independently authored phrases using the Dice coefficient. A weak match or a small gap between the leading classes results in abstention. The model may prompt for information or recommend handoff. It cannot issue a write. This keeps phone numbers, addresses and conversations out of external model APIs. The limitation is weak coverage of unfamiliar paraphrases. Compare against a hosted model only if a privacy-safe evaluation demonstrates value.
 
 The SQLite adapter and D1 use the same SQL. Each short case is one encrypted JSON snapshot containing its scoped TMS key, chat, events and pending operation. Only hashed lookup identifiers, status, due time, random ID and version are indexed outside the snapshot. A conditional version update prevents two confirmations committing at once. Scheduled work reclaims unfinished writes after three minutes. A lost response triggers retries with the saved operation ID and a read if needed. A case with uncertain outcome is held for human review. A failed opt-out still suppresses messages locally and needs TMS reconciliation. Both reminder intervals default to 30 minutes pending client confirmation.
+
+## Operator and customer views
+
+The public browser starts a practice session via an HttpOnly cookie. Its synthetic tenant is isolated from the operator sandbox and evaluator. The operator workspace requires an access token and uses a server-side sandbox key. Import by AWB or sync three open reports at a time. The dashboard refreshes every eight seconds when active and shows metrics for the current page of up to 20 cases. The customer chat opens inside the selected case for role-play. Both views read the same persisted history.
+
+Taking over clears the proposed action and reminder. Operator and customer turns are recorded while the agent is paused. Handback starts with no proposal, so an old confirmation is insufficient. A pending write cannot be taken over. An uncertain write requires manual review. STOP takes precedence even during operator control.
 
 ## Data model and invariants
 
@@ -35,7 +42,7 @@ The SQLite adapter and D1 use the same SQL. Each short case is one encrypted JSO
 | Event | Case sequence, time, actor, event type and safe detail |
 | Suppression | Tenant and protected contact identity, effective time and TMS sync state |
 
-The table above describes logical records. The quota table reserves up to 30 attempts over a rolling minute per tenant using an atomic SQL statement. Retries count against the same quota. The standalone transport probe uses a single-process gate. Before enabling the operator console, enforce ownership and takeover on every channel.
+The table above describes logical records. The quota table reserves up to 30 attempts over a rolling minute per tenant using an atomic SQL statement. Retries count against the same quota. The standalone transport probe uses a single-process gate.
 
 ## Prepaid handoff
 

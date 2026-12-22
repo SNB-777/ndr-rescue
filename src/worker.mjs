@@ -1,6 +1,7 @@
 import {service, Problem} from './service.mjs';
 import {Conflict} from './store.mjs';
 import {TmsError} from './tms.mjs';
+import {desk} from './desk.mjs';
 
 function respond(json,status=200) {
   return Response.json(json,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -9,12 +10,13 @@ export function handler(env,options) {
   return async request => {
     try {
       const path=new URL(request.url).pathname;
+      if(Number(request.headers.get('content-length'))>8192) return respond({error:'too_large'},413);
+      if(path==='/api/desk') return await desk(request,env,options);
       if (path==='/health') return respond({ok:true});
       const start=path==='/api/eval/conversations';
       const match=path.match(/^\/api\/eval\/conversations\/([a-f0-9-]{36})\/messages$/);
       if (env.ENABLE_EVAL!=='true' || (!start && !match)) return respond({error:'not_found'},404);
       if (request.method!=='POST') return respond({error:'post_required'},405);
-      if (Number(request.headers.get('content-length'))>8192) return respond({error:'too_large'},413);
       const body=await request.json().catch(()=>null);
       if (!body || typeof body!=='object' || Array.isArray(body)) return respond({error:'invalid_json'},400);
       const app=service(env,options);
