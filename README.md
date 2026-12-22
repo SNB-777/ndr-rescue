@@ -27,7 +27,16 @@ $env:ENABLE_EVAL = "true"
 node tools/serve.mjs
 ```
 
-Visit http://127.0.0.1:8787/health to check availability. Ctrl+C stops the server. Node may print an experimental SQLite warning. The local server creates an ignored encryption key and database under .local. Keep them together, outside version control. Cloud deployment requires a D1 binding named DB, the schema in migrations/0001_cases.sql, a separate random CASE_SECRET and a scheduled trigger. See .env.example. There is no demo login yet.
+Visit http://127.0.0.1:8787/health to check availability. Ctrl+C stops the server. The local server creates an ignored encryption key and database under .local. Keep them together, outside version control. Set ENABLE_POLL=true only with dedicated operator credentials to enable the local minute poll.
+
+## Cloudflare Workers and D1
+
+Use Node 24 and run `npm ci`. Run `npm run cf:init` once to register a dedicated sandbox tenant and generate separate local and deployment keys. Back up .local/worker-secrets.json securely. Never commit or share it. Losing CASE_SECRET makes existing encrypted records unreadable.
+
+1. Run `npm run cf:local` for the local Worker on port 8795. Run `npm run cf:check` for a deployment dry run.
+2. Run `npx wrangler login` and verify the correct free account with `npx wrangler whoami`. On a fresh account run `npx wrangler d1 create relay-ndr --update-config=false`. Add its database_id to the existing DB binding in wrangler.jsonc. Reuse that database on subsequent deployments.
+3. Run `npm run cf:deploy` to apply remote migrations and upload the Worker, assets and secrets. This enables the public evaluator and minute schedule. Verify /health, practice chat, operator access and both evaluator routes on the returned URL before submission.
+4. Practice requires no login. For the operator workspace use the OPS_TOKEN from the private deployment file. Never enter the TMS key into the browser.
 
 ## Conversation checks
 
@@ -59,11 +68,13 @@ Keep the ignored `.local/` directory private. Its `probe-private.json` contains 
 - To inspect prepaid status read-only, run `node tools/inspect-prepaid.mjs` with the same optional `--isolated` flag. It omits shipment identifiers, free-text event details and payment URLs. A second timeline event alone does not establish a payment-mode change.
 - On 22 December the isolated run passed all five checks against the real sandbox through the local request handler. Each test shipment had two timeline entries after the action. Prepaid was verified as link sent and payment pending. The other checks covered rescheduling, return, address change and STOP.
 - Local practice review in Brave covered desktop and simulated 320 × 568, 390 × 844 and 768 × 820 viewports. Checks included search, filters, handoffs, two-way chat, Hindi slot correction, Hinglish refusal, pincode correction, Tamil payment pending, STOP, abuse, restricted offers, timeline and metrics. A confirmed return increased resolved cases without raising the rescue rate. These checks used fictional shipments and a simulated transport service.
-- Pending work includes unattended ingestion, hosting, evaluation against the deployed URL, authenticated sandbox UI checks and load checks. Voice calls are out of scope on the current free budget.
+- Pending work includes public hosting, live scheduled ingestion checks, evaluation against the deployed URL, authenticated sandbox UI checks and load checks. Voice calls are out of scope on the current free budget.
 
 See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 
 ## AI usage log
+
+22 December 2026 - Codex configured Workers and D1, added cursor-based polling and a regression test for partial retries. All 37 tests passed. The local Worker served practice cases and handled a scheduled event. The emulator could not connect to the external TMS on this machine. Running the Node handler with Wrangler local D1 via `node tools/check-eval.mjs --d1-local` verified five fresh sandbox outcomes. The local modes share test state to avoid duplicate writes. Public HTTP evaluation remains outstanding.
 
 22 December 2026 — ChatGPT/Codex inspected the supplied data, drafted discovery and the infrastructure proposal, and generated the transport client, contract probe and tests. The participant ran the live probe in PowerShell. The initial review compared the redacted report with the API brief and exercised simulated failures offline. The full application has yet to be validated.
 

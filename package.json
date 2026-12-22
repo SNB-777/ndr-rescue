@@ -2,11 +2,20 @@
   "name": "ndr-rescue",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "cf:init": "node tools/cloud-setup.mjs",
+    "cf:local": "wrangler d1 migrations apply DB --local && wrangler dev --local --test-scheduled --port 8795",
+    "cf:check": "wrangler deploy --dry-run",
+    "cf:deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy --secrets-file .local/worker-secrets.json",
     "test": "node --test",
     "probe": "node tools/probe.mjs",
     "start": "node tools/serve.mjs",
     "check:live": "node tools/check-eval.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
   }
 }

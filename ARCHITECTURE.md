@@ -1,6 +1,8 @@
 # Architecture decision · pilot
 
-**Status** Local console milestone. The evaluator, transport client, case persistence, reminder sweep, chat and operator UI are implemented. Feed sync is manual. Scheduled ingestion and hosting remain planned.
+**Status** The local console, evaluator, transport client, persistence, scheduler and operator imports are implemented. Public deployment is pending.
+
+Every minute the scheduled handler checks up to four due cases, then reads one three-record page for the configured operator tenant. A cursor revision prevents overlapping polls from advancing the same cursor twice. Completed pages advance, failed reads retry on the next tick and the last page wraps to page one. Already imported records are skipped by tenant and NDR ID. Only the operator key participates in automatic imports. This pilot throughput cannot guarantee a 30-minute response to a bulk backlog of 2,000 events. Measure queue age before increasing the batch size.
 
 ```mermaid
 flowchart TD

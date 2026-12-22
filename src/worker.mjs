@@ -31,5 +31,9 @@ export function handler(env,options) {
 }
 export default {
   fetch(request,env) { return handler(env)(request); },
-  async scheduled(_,env) { await service(env).sweep(); }
+  async scheduled(_,env) {
+    const app=service(env,{scope:'ops'});
+    await app.sweep();
+    await app.poll();
+  }
 };

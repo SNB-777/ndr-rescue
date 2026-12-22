@@ -14,6 +14,7 @@ const env={
   CASE_SECRET:readFileSync(keyPath,'utf8'),
   OPS_TOKEN:process.env.OPS_TOKEN,
   TMS_API_KEY:process.env.TMS_API_KEY,
+  ENABLE_POLL:process.env.ENABLE_POLL ?? 'false',
   ENABLE_EVAL:process.env.ENABLE_EVAL ?? 'false'
 };
 const server=createServer(async (req,res)=>{

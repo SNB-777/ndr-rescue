@@ -12,21 +12,29 @@ import {ensureSandbox} from './sandbox.mjs';
 
 // An isolated run uses its own tenant. The sandbox reuses a single synthetic phone.
 // Never clear suppressions or generate a replacement tenant on subsequent invocations.
-const isolated=process.argv.includes('--isolated');
-const dir=fileURLToPath(new URL(isolated?'../.local/isolated/':'../.local/',import.meta.url));
+const worker=process.argv.includes('--worker-local');
+const d1=process.argv.includes('--d1-local');
+if(worker&&d1) throw new Error('Choose one runtime');
+const isolated=worker||d1||process.argv.includes('--isolated');
+const dir=fileURLToPath(new URL(worker||d1?'../.local/worker-local/':isolated?'../.local/isolated/':'../.local/',import.meta.url));
 mkdirSync(dir,{recursive:true});
 const file=dir+'/live-check-private.json';
 const save=()=>writeFileSync(file,JSON.stringify(state),{mode:0o600});
 const report=dir+'/live-check-report.json';
 const state=existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) :
   {secret:randomBytes(32).toString('base64'),runs:{}};
-const db=database(dir+'/live-check.sqlite');
-const request=handler({DB:db,CASE_SECRET:state.secret,ENABLE_EVAL:'true'});
-const store=repository(db,state.secret);
+const proxy=d1?await (await import('wrangler')).getPlatformProxy():null;
+const db=proxy?.env.DB??database(dir+'/live-check.sqlite');
+const secret=proxy?.env.CASE_SECRET??state.secret;
+const request=worker?fetch:handler({DB:db,CASE_SECRET:secret,ENABLE_EVAL:'true'});
+const store=repository(db,secret);
+const runtime=worker?'worker-http':d1?'node-d1':'node-sqlite';
+console.log('Runtime:',runtime);
 const checks={};
 async function post(path,body) {
-  const response=await request(new Request('http://localhost/api/eval/conversations'+path,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  const origin=worker?'http://127.0.0.1:8795':'http://localhost';
+  const response=await request(new Request(origin+'/api/eval/conversations'+path,{
+    method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }));
   if(!response.ok) throw new Error('endpoint_'+response.status);
   return response.json();
@@ -47,6 +55,7 @@ try {
     const run=state.runs[name]??={id:crypto.randomUUID()};
     save();
     if(run.result) {
+      if(run.result.runtime && run.result.runtime!==runtime) throw new Error('runtime_changed');
       checks[name]=run.result;
       console.log(name, run.result.verified ? 'verified (cached)' : 'needs review (cached)');
       continue;
@@ -87,7 +96,7 @@ try {
         save();
       }
       stage='confirm';
-      if(confirm) await msg(confirm);
+      const confirmed=confirm?!!(await msg(confirm)).messages?.[0]?.text:true;
       const silent=name==='stop' ? (await msg('Hello')).messages.length===0 : true;
       stage='verify';
       const ship=await tms.shipment(run.awb);
@@ -96,16 +105,17 @@ try {
       const completed=c?.lastAction===expected[name] && c.events.some(e=>e.type==='write_verified');
       const ok={
         slot:ship.next_attempt?.date===run.date && ship.next_attempt.slot==='evening',
-        prepaid:(ship.payment_mode==='PREPAID' && c?.status==='resolved') ||
-          (ship.payment_mode==='PREPAID_PENDING' && c?.status==='payment_pending' &&
+        prepaid:(ship.payment_mode==='PREPAID' && (worker||c?.status==='resolved')) ||
+          (ship.payment_mode==='PREPAID_PENDING' && (worker||c?.status==='payment_pending') &&
            !!ship.payment_link && ship.timeline?.some(e=>e.event==='PAYMENT_LINK_SENT')),
         return:/rto|return/i.test(ship.status),
         address:ship.address?.line1==='Flat 21, Demo Road' && ship.address.landmark==='Test Garden',
         stop:ship.opted_out===true && silent
       }[name];
-      run.result={greeting:run.greeting,reply:run.reply,agentVerified:completed,
-        verified:!!(ok && completed && run.greeting && run.reply && ship.awb===run.awb),timeline:ship.timeline?.length};
-      if(name==='prepaid') run.result.paymentPending=c?.status==='payment_pending';
+      // The HTTP-only check cannot inspect private Worker state. Verify the TMS independently.
+      run.result={runtime,greeting:run.greeting,reply:run.reply,agentVerified:worker?null:completed,
+        verified:!!(ok && (worker?confirmed && ship.timeline?.length===2:completed) && run.greeting && run.reply && ship.awb===run.awb),timeline:ship.timeline?.length};
+      if(name==='prepaid') run.result.paymentPending=worker?ship.payment_mode==='PREPAID_PENDING':c?.status==='payment_pending';
       checks[name]=run.result;
       save();
     } catch(e) {checks[name]={stage,verified:false,status:e.status||(/^endpoint_\d+$/.test(e.message)?e.message:'unavailable')};}
@@ -117,4 +127,4 @@ try {
   console.error('Live check could not start.',e.name==='Error' && ['tenant_failed','tenant_schema','tenant_status_unknown'].includes(e.message) ? e.message : 'Check local state and network.');
   process.exitCode=1;
 }
-finally {db.close();}
+finally {if(proxy) await proxy.dispose(); else db.close();}

@@ -23,6 +23,11 @@ export function service(env, {clock=Date.now,scope='eval',makeClient=(key,tenant
     const feed=await tms.ndr({awb});
     const ndr=feed?.data?.find(row=>row.awb===awb && row.ndr_id);
     if (!ndr) throw new Problem(404,'open_ndr_not_found');
+    return openReport(ndr,key,tenant,tms);
+  }
+
+  async function openReport(ndr,key,tenant,tms) {
+    const awb=ndr.awb;
     const phone=String(ndr.customer?.phone||'').replace(/\D/g,'');
     const contact=await identity(key,phone||awb);
     const ndrKey=await identity(tenant,ndr.ndr_id);
@@ -106,6 +111,27 @@ export function service(env, {clock=Date.now,scope='eval',makeClient=(key,tenant
   }
   return {
     start,
+    async poll() {
+      const key=env.TMS_API_KEY;
+      if(scope!=='ops'||env.ENABLE_POLL!=='true'||!key||!env.OPS_TOKEN) return;
+      const tenant=await identity('tenant',key);
+      const db=env.DB;
+      await db.prepare('INSERT OR IGNORE INTO feed_cursor(tenant) VALUES(?)').bind(tenant).run();
+      const {page,revision}=await db.prepare('SELECT page,revision FROM feed_cursor WHERE tenant=?').bind(tenant).first();
+      const tms=makeClient(key,tenant);
+      const feed=await tms.ndr({page,perPage:3});
+      if(!Array.isArray(feed?.data)) throw new Problem(502,'invalid_feed');
+      for(const row of feed.data.slice(0,3)) {
+        if(!row?.ndr_id||typeof row.awb!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(row.awb)) continue;
+        const existing=await db.prepare('SELECT id FROM cases WHERE tenant=? AND ndr_key=?')
+          .bind(tenant,await identity(tenant,row.ndr_id)).first();
+        if(!existing) await openReport(row,key,tenant,tms);
+      }
+      // Revisit the head after each pass. Failed pages stay eligible for retry.
+      const next=Number(feed.next_page);
+      await db.prepare('UPDATE feed_cursor SET page=?,revision=revision+1 WHERE tenant=? AND revision=?')
+        .bind(Number.isSafeInteger(next)&&next>page?next:1,tenant,revision).run();
+    },
     async message(id,{text}) {
       if(typeof text!=='string' || !text.trim() || text.length>1200) throw new Problem(400,'invalid_text');
       try { return await update(id,text.trim(),false); }
