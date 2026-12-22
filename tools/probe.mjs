@@ -1,8 +1,9 @@
+import {ensureSandbox} from './sandbox.mjs';
 // Live contract probe. Keep credentials and test state on this computer.
 import {mkdirSync, readFileSync, writeFileSync, existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {client, ORIGIN, TmsError, nextDeliveryDay} from '../src/tms.mjs';
+import {client, TmsError, nextDeliveryDay} from '../src/tms.mjs';
 
 const dir = fileURLToPath(new URL('../.local/', import.meta.url));
 const statePath = join(dir, 'probe-private.json');
@@ -30,33 +31,8 @@ async function step(label, operation) {
   report[label] = schema(result);
   return result;
 }
-async function connect() {
-  const options = {redirect: 'error', signal: AbortSignal.timeout(12000)};
-  const docs = await fetch(ORIGIN, options);
-  if (!docs.ok || !(await docs.text()).includes('/v1/sandbox/tenants')) throw new TmsError('unexpected_host');
-  if (state.key) return;
-  stage = 'tenant';
-  if (state.started) throw new TmsError('tenant_status_unknown');
-  state.started = true;
-  save();
-  // Never blindly retry account creation if the first response is lost.
-  const response = await fetch(ORIGIN + '/v1/sandbox/tenants', {
-    ...options, method: 'POST', signal: AbortSignal.timeout(15000),
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({name: 'ndr-pilot-' + crypto.randomUUID().slice(0,8)})
-  });
-  if (!response.ok) throw new TmsError('tenant_failed', response.status);
-  const data = await response.json();
-  state.key = data.api_key ?? data.key ?? data.tms_api_key ?? data.data?.api_key;
-  if (!state.key) {
-    state.unrecognizedTenant = data;
-    save();
-    throw new TmsError('tenant_schema');
-  }
-  save();
-}
 async function run() {
-  await connect();
+  await ensureSandbox(state,save);
   const tms = client(state.key);
   await step('feed', () => tms.ndr({perPage: 2}));
   await step('pincode', () => tms.serviceability('560038'));

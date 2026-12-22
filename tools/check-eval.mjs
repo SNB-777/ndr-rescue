@@ -8,7 +8,12 @@ import {client, nextDeliveryDay} from '../src/tms.mjs';
 import {identity, repository, sharedGate} from '../src/store.mjs';
 import {istDate} from '../src/interpret.mjs';
 
-const dir=fileURLToPath(new URL('../.local/',import.meta.url));
+import {ensureSandbox} from './sandbox.mjs';
+
+// An isolated run uses its own tenant. The sandbox reuses a single synthetic phone.
+// Never clear suppressions or generate a replacement tenant on subsequent invocations.
+const isolated=process.argv.includes('--isolated');
+const dir=fileURLToPath(new URL(isolated?'../.local/isolated/':'../.local/',import.meta.url));
 mkdirSync(dir,{recursive:true});
 const file=dir+'/live-check-private.json';
 const save=()=>writeFileSync(file,JSON.stringify(state),{mode:0o600});
@@ -18,13 +23,6 @@ const state=existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) :
 const db=database(dir+'/live-check.sqlite');
 const request=handler({DB:db,CASE_SECRET:state.secret,ENABLE_EVAL:'true'});
 const store=repository(db,state.secret);
-const retryPrepaid=process.argv.includes('--fresh-prepaid');
-if(retryPrepaid && state.runs.prepaid?.result?.verified===false) {
-  state.previousPrepaid??=[];
-  state.previousPrepaid.push(state.runs.prepaid);
-  delete state.runs.prepaid;
-  save();
-}
 const checks={};
 async function post(path,body) {
   const response=await request(new Request('http://localhost/api/eval/conversations'+path,{
@@ -42,7 +40,8 @@ const cases=[
   ['stop','CUSTOMER_NOT_REACHABLE','en','STOP',null]
 ];
 try {
-  const {key}=JSON.parse(readFileSync(dir+'/probe-private.json','utf8'));
+  if(isolated) await ensureSandbox(state,save);
+  const {key}=isolated ? state : JSON.parse(readFileSync(dir+'/probe-private.json','utf8'));
   const tms=client(key,{gate:sharedGate(db,await identity('tenant',key))});
   for(const [name,reason_code,language,input,confirm] of cases) {
     const run=state.runs[name]??={id:crypto.randomUUID()};
@@ -50,6 +49,11 @@ try {
     if(run.result) {
       checks[name]=run.result;
       console.log(name, run.result.verified ? 'verified (cached)' : 'needs review (cached)');
+      continue;
+    }
+    // An incomplete test must be resumable without a previous STOP silencing it.
+    if(name==='stop' && Object.values(checks).some(x=>!x.verified)) {
+      console.log('stop deferred until other checks pass');
       continue;
     }
     let stage='create';
@@ -68,6 +72,11 @@ try {
         run.conversation=opened.conversation_id;
         run.greeting=!!opened.messages?.[0]?.text;
         save();
+      }
+      if(!run.greeting) {
+        const c=await store.get(run.conversation);
+        stage=c?.status==='stopped'?'contact_suppressed':'no_greeting';
+        throw new Error(stage);
       }
       const msg=text=>post('/'+run.conversation+'/messages',{text});
       stage='propose';
@@ -100,9 +109,12 @@ try {
       checks[name]=run.result;
       save();
     } catch(e) {checks[name]={stage,verified:false,status:e.status||(/^endpoint_\d+$/.test(e.message)?e.message:'unavailable')};}
-    console.log(name, checks[name].verified ? 'verified' : 'needs review');
+    console.log(name, checks[name].verified ? 'verified' : 'needs review ('+(checks[name].stage||'verification')+')');
   }
   writeFileSync(report,JSON.stringify(checks,null,2));
   if(Object.values(checks).some(x=>!x.verified)) process.exitCode=1;
-} catch {console.error('Live check could not start. Original local sandbox state is required.');process.exitCode=1;}
+} catch(e) {
+  console.error('Live check could not start.',e.name==='Error' && ['tenant_failed','tenant_schema','tenant_status_unknown'].includes(e.message) ? e.message : 'Check local state and network.');
+  process.exitCode=1;
+}
 finally {db.close();}
