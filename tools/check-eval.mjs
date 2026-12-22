@@ -5,7 +5,7 @@ import {randomBytes} from 'node:crypto';
 import {database} from './local-db.mjs';
 import {handler} from '../src/worker.mjs';
 import {client, nextDeliveryDay} from '../src/tms.mjs';
-import {identity, sharedGate} from '../src/store.mjs';
+import {identity, repository, sharedGate} from '../src/store.mjs';
 import {istDate} from '../src/interpret.mjs';
 
 const dir=fileURLToPath(new URL('../.local/',import.meta.url));
@@ -17,6 +17,14 @@ const state=existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) :
   {secret:randomBytes(32).toString('base64'),runs:{}};
 const db=database(dir+'/live-check.sqlite');
 const request=handler({DB:db,CASE_SECRET:state.secret,ENABLE_EVAL:'true'});
+const store=repository(db,state.secret);
+const retryPrepaid=process.argv.includes('--fresh-prepaid');
+if(retryPrepaid && state.runs.prepaid?.result?.verified===false) {
+  state.previousPrepaid??=[];
+  state.previousPrepaid.push(state.runs.prepaid);
+  delete state.runs.prepaid;
+  save();
+}
 const checks={};
 async function post(path,body) {
   const response=await request(new Request('http://localhost/api/eval/conversations'+path,{
@@ -39,7 +47,11 @@ try {
   for(const [name,reason_code,language,input,confirm] of cases) {
     const run=state.runs[name]??={id:crypto.randomUUID()};
     save();
-    if(run.result) { checks[name]=run.result; continue; }
+    if(run.result) {
+      checks[name]=run.result;
+      console.log(name, run.result.verified ? 'verified (cached)' : 'needs review (cached)');
+      continue;
+    }
     let stage='create';
     try {
       if(!run.awb) {
@@ -70,6 +82,9 @@ try {
       const silent=name==='stop' ? (await msg('Hello')).messages.length===0 : true;
       stage='verify';
       const ship=await tms.shipment(run.awb);
+      const c=await store.get(run.conversation);
+      const expected={slot:'reattempt',prepaid:'prepaid',return:'rto',address:'address_update',stop:'opt_out'};
+      const completed=c?.lastAction===expected[name] && c.events.some(e=>e.type==='write_verified');
       const ok={
         slot:ship.next_attempt?.date===run.date && ship.next_attempt.slot==='evening',
         prepaid:ship.payment_mode?.toLowerCase()==='prepaid',
@@ -77,7 +92,8 @@ try {
         address:ship.address?.line1==='Flat 21, Demo Road' && ship.address.landmark==='Test Garden',
         stop:ship.opted_out===true && silent
       }[name];
-      run.result={greeting:run.greeting,reply:run.reply,verified:!!ok,timeline:ship.timeline?.length};
+      run.result={greeting:run.greeting,reply:run.reply,agentVerified:completed,
+        verified:!!(ok && completed && run.greeting && run.reply && ship.awb===run.awb),timeline:ship.timeline?.length};
       checks[name]=run.result;
       save();
     } catch(e) {checks[name]={stage,verified:false,status:e.status||(/^endpoint_\d+$/.test(e.message)?e.message:'unavailable')};}

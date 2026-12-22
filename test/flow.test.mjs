@@ -24,11 +24,12 @@ function fixture(t,opts={}) {
         return {data:[{awb:opts.mismatch?'wrong':awb,ndr_id:'N-'+awb,reason_code:opts.reason||'CUSTOMER_NOT_REACHABLE',
           customer:{phone:'9999999999',preferred_language:opts.lang||'en'},address:{city:'Pune'}}]};
       },
-      async shipment(awb) {return {awb,opted_out:!!opts.stopped,...opts.snapshot};},
+      async shipment(awb) {return {awb,opted_out:!!opts.stopped,...opts.snapshot,...(writes.length ? opts.readback : {})};},
       async serviceability(pin) { pins.push(pin);return {valid:true,serviceable:pin!=='999999',pincode:pin}; },
       async write(awb,action,payload,id) {
         writes.push({key,awb,action,payload,id});
         if(opts.fail) throw new Error('network');
+        if(opts.response) return {awb,...opts.response};
         return {awb,status:'ok',next_attempt:payload,address:payload,payment_mode:payload.mode,opted_out:action==='opt-out'};
       }
     })
@@ -225,4 +226,35 @@ test('a negated cancellation never becomes an RTO proposal',async t=>{
   await f.msg(id,"I don't want to cancel");
   await f.msg(id,'yes');
   assert.equal(f.writes.length,0);
+});
+
+test('Tamil prepaid request needs explicit confirmation and a verified mode change',async t=>{
+  const f=fixture(t,{reason:'COD_NOT_READY',lang:'ta',response:{payment_mode:'PREPAID'}});
+  const {conversation_id:id}=await f.start();
+  const proposal=await f.msg(id,'ஆன்லைனில் செலுத்தலாமா?');
+  assert.match(proposal.messages[0].text,/உறுதி/);
+  assert.equal(f.writes.length,0);
+  const reply=await f.msg(id,'ஆம்');
+  assert.equal(f.writes.length,1);
+  assert.equal(f.writes[0].action,'payment-mode');
+  assert.deepEqual(f.writes[0].payload,{mode:'prepaid'});
+  assert.equal((await f.get(id)).lastAction,'prepaid');
+  assert.match(reply.messages[0].text,/ஆன்லைன்/);
+});
+
+test('payment readback distinguishes a lost successful write from an unchanged COD case',async t=>{
+  for (const [readback,expected] of [
+    [{payment_mode:'prepaid'},'resolved'],
+    [{payment_mode:'PREPAID',awb:'OTHER'},'human'],
+    [{payment_mode:'COD',timeline:[{event:'created'},{event:'unrelated'}]},'human'],
+    [{payment_mode:'unknown'},'human']
+  ]) {
+    const f=fixture(t,{reason:'COD_NOT_READY',fail:true,readback});
+    const {conversation_id:id}=await f.start();
+    await f.msg(id,'Can I pay online?');
+    await f.msg(id,'yes');
+    assert.equal((await f.get(id)).status,expected);
+    await f.msg(id,'yes');
+    assert.equal(f.writes.length,1);
+  }
 });

@@ -47,6 +47,7 @@ Keep the ignored `.local/` directory private. Its `probe-private.json` contains 
 - Offline client tests cover pagination, local quota management, transient errors, unsafe writes, scheduling dates and a lost successful response.
 - Offline development replay passed 300/300 outcome checks after corrections to English address parsing and Tamil intent detection. It does not measure translation quality or verify real deliveries.
 - To exercise both evaluator routes with real sandbox writes, first run the probe, then run `node tools/check-eval.mjs`. It uses the same HTTP handler as the Worker and five new synthetic NDRs. A repeat invocation resumes from its local state. Cached results are not new tests. This does not test the hosted URL.
+- If prepaid needs review, run `node tools/inspect-prepaid.mjs` for a read-only check. It omits shipment identifiers, free-text event details and payment URLs. A second timeline event alone does not establish a payment-mode change. After diagnosing the issue, `node tools/check-eval.mjs --fresh-prepaid` archives a failed prepaid result and tests a new synthetic shipment. Keep the original test records for comparison.
 - Pending work includes polling, the operator and customer interfaces, hosting, evaluation against the deployed URL and load checks. Voice calls are out of scope on the current free budget.
 
 See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
