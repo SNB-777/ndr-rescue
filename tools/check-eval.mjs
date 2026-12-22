@@ -12,11 +12,15 @@ import {ensureSandbox} from './sandbox.mjs';
 
 // An isolated run uses its own tenant. The sandbox reuses a single synthetic phone.
 // Never clear suppressions or generate a replacement tenant on subsequent invocations.
-const worker=process.argv.includes('--worker-local');
+const deployed=process.argv.includes('--deployed');
+const publicOrigin=process.env.RELAY_DEPLOYED_ORIGIN;
+if(deployed&&!/^https:\/\/relay-ndr-rescue\.[a-z0-9-]+\.workers\.dev$/.test(publicOrigin))
+  throw new Error('Set RELAY_DEPLOYED_ORIGIN to your own Relay workers.dev origin without a trailing slash');
+const worker=deployed||process.argv.includes('--worker-local');
 const d1=process.argv.includes('--d1-local');
 if(worker&&d1) throw new Error('Choose one runtime');
 const isolated=worker||d1||process.argv.includes('--isolated');
-const dir=fileURLToPath(new URL(worker||d1?'../.local/worker-local/':isolated?'../.local/isolated/':'../.local/',import.meta.url));
+const dir=fileURLToPath(new URL(deployed?'../.local/deployed/':worker||d1?'../.local/worker-local/':isolated?'../.local/isolated/':'../.local/',import.meta.url));
 mkdirSync(dir,{recursive:true});
 const file=dir+'/live-check-private.json';
 const save=()=>writeFileSync(file,JSON.stringify(state),{mode:0o600});
@@ -28,11 +32,17 @@ const db=proxy?.env.DB??database(dir+'/live-check.sqlite');
 const secret=proxy?.env.CASE_SECRET??state.secret;
 const request=worker?fetch:handler({DB:db,CASE_SECRET:secret,ENABLE_EVAL:'true'});
 const store=repository(db,secret);
-const runtime=worker?'worker-http':d1?'node-d1':'node-sqlite';
+if(deployed){
+  if(state.origin && state.origin!==publicOrigin) throw new Error('Deployment origin changed');
+  state.origin=publicOrigin;
+  const check=await fetch(publicOrigin+'/health',{redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!check.ok||!(await check.json()).ok) throw new Error('Deployment health check failed');
+}
+const runtime=deployed?'deployed-http':worker?'worker-http':d1?'node-d1':'node-sqlite';
 console.log('Runtime:',runtime);
 const checks={};
 async function post(path,body) {
-  const origin=worker?'http://127.0.0.1:8795':'http://localhost';
+  const origin=deployed?publicOrigin:worker?'http://127.0.0.1:8795':'http://localhost';
   const response=await request(new Request(origin+'/api/eval/conversations'+path,{
     method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
   }));
