@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s);
 const shapes={
+  pulse:'M2 12h5l3-8 4 16 3-8h5',sort:'M8 4v15m-4-4 4 4 4-4m4 5V5m-4 4 4-4 4 4',next:'M10 6l6 6-6 6',
   inbox:'M3 13l3-9h12l3 9v7H3zm0 0h5l2 3h4l2-3h5',
   chart:'M4 20v-9m6 9V4m6 16V8m5 12H2',
   box:'M12 2 3 7v10l9 5 9-5V7zm0 20V12L3 7m9 5 9-5M7.5 4.5l9 5',
@@ -37,7 +38,16 @@ let records=[],chosen=null,tab='All',reason='',state='',offset=0,total=0,live=fa
 const current=()=>records.find(c=>c.id===chosen);
 const list=()=>records.filter(c=>(!reason||reason===c.reason)&&(!state||state===c.status)&&
   [c.alias,c.awb,c.brand,c.city].join(' ').toLowerCase().includes($('#search').value.toLowerCase().trim()));
-const visible=()=>list().filter(c=>tab==='All'||(tab==='Active'?['waiting','writing','payment_pending'].includes(c.status):c.status==='human'));
+const tabs={
+  All:()=>true,
+  'Needs attention':c=>c.status==='human',
+  Active:c=>['waiting','writing','payment_pending'].includes(c.status),
+  Closed:c=>['resolved','stopped','closed'].includes(c.status)
+};
+const updated=c=>c.events.at(-1)?.at??c.opened;
+const priority=c=>tabs['Needs attention'](c)?0:tabs.Active(c)?1:2;
+let sort=0, returnY=0;
+const visible=()=>list().filter(tabs[tab]).sort((a,b)=>sort?sort*(updated(a)-updated(b)):priority(a)-priority(b)||(a.status==='human'?updated(a)-updated(b):updated(b)-updated(a)));
 const alias=c=>c.alias||c.brand+' · '+c.awb.slice(-4);
 const small=s=>`<div class="meta">${esc(s)}</div>`;
 function avatar(c){
@@ -70,8 +80,8 @@ async function refresh(force=false) {
     if(request!==requestNumber)return;
     const key=JSON.stringify(data);
     live=data.scope==='ops';canConnect=data.canConnect;
-    $('#connected').className='badge ok';$('#connected').textContent='Live';
-    if(key===last&&!force){renderQueue();return;}
+    $('#connected').className='badge ok';$('#connected').textContent=live?'Sandbox':'Simulated';
+    if(key===last&&!force){renderQueue();if(!$('#history').hidden)historyView();return;}
     const previous=current();
     last=key;records=data.cases;total=data.total;
     $('#modeText').textContent=live?'Sandbox':'Practice';
@@ -96,6 +106,7 @@ async function act(body) {
     if(['new','import','sync'].includes(body.action)){
       resetFilters();offset=0;chosen=data.id;closeModal();
       $('#workspace').classList.toggle('opened',!!data.id);
+      if(data.id)window.scrollTo(0,0);
       if(body.action==='sync'){page=data.next||1;notice(data.opened+' sandbox records checked.');}
     }
     if(body.action==='operator'||body.action==='customer'){
@@ -106,6 +117,7 @@ async function act(body) {
   finally {busy=false;}
 }
 function renderMetrics(){
+  if(!$('#history').hidden)historyView();
   const contacted=records.filter(c=>c.events.some(e=>e.type==='agent')).length;
   const resolved=records.filter(c=>c.status==='resolved' && c.resolvedAt);
   const rescued=resolved.filter(c=>['reattempt','address_update'].includes(c.lastAction)).length;
@@ -126,15 +138,43 @@ function renderMetrics(){
   $('#analysis').innerHTML=chart('Why delivery failed','reason',reasons)+chart('Current outcomes','status',statuses)+chart('Conversation language','lang',langs)+
     `<div class="insight"><h2>What needs attention?</h2><p>Human review needed in ${records.filter(c=>c.status==='human').length} cases. Pending payments · ${records.filter(c=>c.status==='payment_pending').length}</p><p>${rescued} of ${contacted} contacted cases have a verified reattempt or address update. A payment link alone does not count.</p><p>Resolution time includes confirmed returns and excludes open cases. All metrics use the current page.</p><button data-act="attention">Review handoffs</button></div>`;
 }
+
+const stamp=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short'});
+function shipmentRow(c) {
+  const reply=c.events.findLast(e=>e.type==='customer')?.detail||'Awaiting first reply';
+  const money=c.amount==null?'—':'₹'+Number(c.amount).toLocaleString('en-IN');
+  const status=c.uncertain?'Check TMS':c.proposal?'Confirming':c.status==='human'?'Needs review':statuses[c.status];
+  const glyph={human:'user',waiting:'clock',payment_pending:'clock',resolved:'check',stopped:'close',closed:'close',writing:'refresh'}[c.status];
+  return `<button class="tr" data-id="${esc(c.id)}">
+    <span class="ship"><span class="name clip">${esc(alias(c))}</span><small class="id">${esc(c.awb)}</small></span>
+    <span class="reason"><span class="issue">${esc(reasons[c.reason]||'Other')}</span><small class="clip" dir="auto">${esc(reply)}</small></span>
+    <span class="brand" data-amount=" · ${money}"><i class="alt" aria-hidden="true">${esc(c.brand?.[0]||'•')}</i><span class="clip">${esc(c.brand)}</span></span>
+    <span class="money">${money}</span>
+    <span class="state"><span class="stamp ${esc(c.status)}">${icon(glyph||'info')}${esc(status)}</span></span>
+    <span class="age ${c.status==='human'?'urgent':''}">${age(updated(c))}</span>${icon('next')}
+  </button>`;
+}
 function renderQueue() {
-  $('#count').textContent=visible().length;
-  $('#filters').classList.toggle('active',!!(reason||state));
-  $('#tabs').innerHTML=['All','Active','Needs attention'].map(label=>`<button class="${tab===label?'selected':''}" data-tab="${label}">${label}</button>`).join('');
-  $('#queue').innerHTML=visible().map(c=>`<button class="case ${c.id===chosen?'on':''}" data-id="${c.id}">
-    ${avatar(c)}<div class="caseBody"><div class="row"><b class="clip">${esc(alias(c))}</b><small>${age(c.events.at(-1)?.at||c.opened)}</small></div>
-    <div class="reason clip">${esc(reasons[c.reason]||'Other')} · ${esc(c.brand)}</div><div class="statusLine">${box(statuses[c.status],c.status)} ${esc(langs[c.lang])}</div></div></button>`).join('') || empty(live&&!records.length?'Import an AWB or sync open reports to begin.':'No matches. Try clearing the filters.');
+  const now=Date.now(), rows=visible(), filtered=list();
+  const urgent=records.filter(tabs['Needs attention']).sort((a,b)=>updated(a)-updated(b));
+  $('#clock').textContent=stamp.format(now)+' · '+at(now)+' IST';
+  $('#headline').innerHTML=urgent.length?'<em>'+urgent.length+'</em> shipment'+(urgent.length===1?' needs':'s need')+' review':'Rescue desk';
+  $('#review').hidden=!urgent.length;
+  $('#review').dataset.id=urgent[0]?.id||'';
+  $('#longest').innerHTML=urgent.length?icon('clock')+'Longest wait <b>'+age(updated(urgent[0]))+'</b>':records.length?'No handoffs on this page':'Use the workspace controls to begin';
+  $('#count').textContent=rows.length+' of '+records.length+' shipments on this page';
+  $('#filters').classList.toggle('used',!!(reason||state));
+  const names={All:'All shipments','Needs attention':'Review',Active:'Active',Closed:'Closed'};
+  $('#tabs').innerHTML=Object.keys(tabs).map(k=>`<button class="${tab===k?'on':''} ${k==='Needs attention'?'review':''}" data-tab="${k}" aria-pressed="${tab===k}">${names[k]} <span>${filtered.filter(tabs[k]).length}</span></button>`).join('');
+  $('#queue').innerHTML=rows.map(shipmentRow).join('') || empty(live&&!records.length?'Import an AWB or sync open reports to begin.':'No matches. Try clearing the filters.');
   $('#pages').hidden=total<=20;
   $('#pages').innerHTML=`<button data-act="prev" ${!offset?'disabled':''}>Previous</button><small>${offset+1}–${offset+records.length} / ${total}</small><button data-act="next" ${offset+20>=total?'disabled':''}>Next</button>`;
+}
+function historyView(){
+  const items=records.flatMap(c=>c.events.map(e=>({c,e}))).sort((a,b)=>b.e.at-a.e.at);
+  $('#history').innerHTML='<h1>Shipment activity</h1><div class="panel">'+(items.map(({c,e})=>
+    `<button class="activity" data-id="${esc(c.id)}"><small>${age(e.at)}</small><b>${esc(alias(c))}</b><span>${esc(labels[e.type]||e.type.replaceAll('_',' '))}</span>${icon('next')}</button>`
+  ).join('')||empty('No activity on this page.'))+'</div>';
 }
 function details(c) {
   const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${esc(b)}</strong></div>`;
@@ -194,7 +234,7 @@ function render() {
   const focused=document.activeElement;
   const editing=focused.matches('#operatorText,#chatText');
   // A reply can resolve a filtered case. Keep its receipt in the open chat.
-  if(!(dialog==='phone'&&current())&&!visible().some(c=>c.id===chosen)) chosen=visible()[0]?.id;
+  if(!($('#workspace').classList.contains('opened')&&current())&&!visible().some(c=>c.id===chosen)) chosen=visible()[0]?.id;
   if(!chosen)$('#workspace').classList.remove('opened');
   renderMetrics();renderQueue();renderThread();
   if(dialog==='phone'&&$('#modal').open) { if(current()&&before===chosen) phone();else closeModal(); }
@@ -212,7 +252,7 @@ const modal=$('#modal');
 function closeModal(){
   const wasChat=dialog==='phone';
   dialog='';document.body.append($('#notice'));modal.close();modal.innerHTML='';
-  if(wasChat&&!visible().some(c=>c.id===chosen)){
+  if(wasChat&&!current()){
     $('#workspace').classList.remove('opened');render();
   }
 }
@@ -255,15 +295,25 @@ function select(name,title,map,value,all=false) {
 function form(id,body,title,extra=''){
   return `<form data-form="${id}">${body}<div class="actions">${extra}<button type="button" data-act="close">Cancel</button><button class="primary">${title}</button></div></form>`;
 }
-function switchView(showInsights) {
+function switchView(showInsights,activity=false) {
   insights=showInsights;
-  $('#inbox').classList.toggle('current',!insights);
-  $('#insights').classList.toggle('current',insights);
-  $('#workspace').hidden=insights;$('#analysis').hidden=!insights;
-  $('h1').textContent=insights?'Insights':'Rescue inbox';
-  if(!insights)renderThread();
+  $('#workspace').classList.remove('opened');
+  $('#inbox').classList.toggle('active',!insights&&!activity);
+  $('#insights').classList.toggle('active',insights);
+  $('#activity').classList.toggle('active',activity);
+  $('#workspace').hidden=insights||activity;
+  $('#history').hidden=!activity;
+  for(const id of ['#metrics','#analysis','#insightTitle']) $(id).hidden=!insights;
+  if(activity)historyView();
   window.scrollTo(0,0);
 }
+$('#activity').onclick=()=>switchView(false,true);
+$('#sort').onclick=()=>{sort=sort===1?-1:1;renderQueue();notice(sort===1?'Oldest update first':'Newest update first')};
+document.addEventListener('keydown',e=>{
+  if(modal.open||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,select'))return;
+  if(e.key==='Escape'&&$('#workspace').classList.contains('opened'))$('#person .back').click();
+  if(e.key==='/'&&$('#search').offsetWidth){e.preventDefault();$('#search').focus()}
+});
 function filters(){
   show('filter','Filter conversations',form('filter',select('reason','Failure reason',reasons,reason,true)+select('state','Status',statuses,state,true),'Apply','<button type="button" data-act="reset">Reset</button>'));
 }
@@ -287,19 +337,22 @@ modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||busy)return;
   if(b.dataset.tab){tab=b.dataset.tab;state='';render();return;}
-  if(b.dataset.id){chosen=b.dataset.id;$('#workspace').classList.add('opened');render();window.scrollTo(0,0);return;}
+  if(b.dataset.id){
+    returnY=window.scrollY;
+    if(!$('#history').hidden)switchView(false);
+    chosen=b.dataset.id;$('#workspace').classList.add('opened');render();window.scrollTo(0,0);return;}
   if(b.dataset.quick){await act({action:'customer',id:chosen,text:b.dataset.quick});return;}
   const a=b.dataset.act;
   try {
     switch(a){
       case 'take':case 'resume':await act({action:a,id:chosen});break;
       case 'phone':phone();break;
-      case 'back':$('#workspace').classList.remove('opened');break;
+      case 'back':$('#workspace').classList.remove('opened');window.scrollTo(0,returnY);break;
       case 'details':show('detail','Shipment history',details(current()));break;
       case 'close':closeModal();break;
-      case 'reset':resetFilters();closeModal();render();break;
+      case 'reset':resetFilters();sort=0;if(modal.open)closeModal();render();break;
       case 'attention':resetFilters();tab='Needs attention';$('#workspace').classList.remove('opened');switchView(false);render();break;
-      case 'logout':auth='';offset=0;resetFilters();closeModal();await refresh(true);break;
+      case 'logout':auth='';offset=0;switchView(false);resetFilters();closeModal();await refresh(true);break;
       case 'sync':await act({action:'sync',page});break;
       case 'prev':case 'next':offset+=a==='next'?20:-20;resetFilters();await refresh(true);break;
     }
@@ -315,7 +368,7 @@ document.addEventListener('submit',async e=>{
   } else if(f.dataset.form==='filter'){
     reason=values.reason;state=values.state;tab='All';closeModal();render();
   } else if(f.dataset.form==='connect'){
-    auth=values.token;offset=0;resetFilters();
+    auth=values.token;offset=0;resetFilters();switchView(false);
     try{await refresh(true);closeModal();}catch(err){auth='';notice(err.message);await refresh();}
   } else {
     switchView(false);await act({action:f.dataset.form,...values});

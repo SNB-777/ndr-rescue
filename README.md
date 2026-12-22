@@ -14,9 +14,9 @@ node --test
 
 To start the console, run `node --no-warnings tools/serve.mjs` from the repository root and open http://127.0.0.1:8787/. Keep the terminal open. No login or credentials are needed for practice.
 
-1. In the first case open **Customer chat**, change the slot to morning, then confirm. Inspect the updated timeline and recovery metric.
+1. Open **Active**, select Aarav Mehta and open **Customer chat**. Change the slot to morning, then confirm. Inspect the updated timeline and the rescue rate under **Insights**.
 2. Start a **New scenario**, choose the address issue and try the fictional address “Flat 21, Lake Road, near City Park, pincode 411021”. Try an invalid pin before correcting it.
-3. Choose **Take over**, send an operator message, then reply in Customer chat. Automatic responses stay paused until **Resume agent**. STOP still suppresses further messages.
+3. Select a waiting shipment, choose **Take over**, send an operator message, then reply in Customer chat. Automatic responses stay paused until **Resume agent**. STOP still suppresses further messages. **Start review** opens the handoff with the oldest last update on the current page.
 
 Practice uses ten fictional cases per browser session, up to ten extra scenarios and simulated TMS responses. Do not enter real personal details. To enable the separate sandbox workspace, set OPS_TOKEN to a long random operator secret and TMS_API_KEY to a dedicated sandbox key in the server environment before startup. Open the workspace menu and enter only the operator secret. Import an open AWB or manually sync a small page of open NDRs. Confirmations here change the sandbox. Keep evaluator and operator tenants separate. Only public assets are served from the public folder.
 
@@ -76,3 +76,5 @@ See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 22 December 2026 - Codex exercised the local practice UI in Brave and reviewed screenshots. The fixes keep a confirmation visible when a shipment leaves the Active filter, fit chat controls on short screens, and scroll to the latest message after sizing the operator input. Background updates can now arrive while typing. A Hindi regression test checks that a declined morning slot produces no write and only the confirmed evening slot is applied. All 36 automated tests passed.
 
 22 December 2026 - Codex added project instructions for UI review and rubric checks. They guide development only. The deployed agent has no dependency on these files.
+
+22 December 2026 - Codex integrated the selected navy and orange interface, the generated courier illustration, the shipment review queue and the Activity view. Local browser checks with fictional data covered a rejected morning proposal followed by one verified evening reattempt, draft preservation during takeover and STOP. The local practice service simulated the transport responses. The activity feed and metrics cover the current page.

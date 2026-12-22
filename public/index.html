@@ -2,37 +2,58 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#00765e"><title>Relay · Delivery recovery</title>
+<meta name="theme-color" content="#091e3e"><title>Relay · Delivery recovery</title>
 <link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<header><div class="frame bar">
-  <div class="brand"><img alt="" src="/mark.svg" width="34" height="34">Relay</div>
-  <nav><button id="inbox" class="nav current"><i data-icon="inbox"></i>Inbox</button><button id="insights" class="nav"><i data-icon="chart"></i>Insights</button></nav>
-  <div class="end"><button id="mode" class="ghost"><i data-icon="box"></i><span id="modeText">Practice</span><i data-icon="down"></i></button><span class="profile">OP</span></div>
+<header><div class="shell bar">
+  <div class="logo"><img alt="" src="/mark.svg" width="39" height="36">Relay</div>
+  <nav>
+    <button id="inbox" class="active" aria-label="Rescue desk"><i data-icon="inbox"></i>Rescue desk</button>
+    <button id="activity" aria-label="Activity"><i data-icon="pulse"></i>Activity</button>
+    <button id="insights" aria-label="Insights"><i data-icon="chart"></i>Insights</button>
+  </nav>
+  <button id="mode" class="demo"><span id="modeText">Practice</span><i data-icon="down"></i></button>
+  <i class="divide"></i>
+  <button id="refresh" class="icon" aria-label="Refresh inbox" title="Refresh inbox"><i data-icon="refresh"></i></button>
+  <span class="portrait">OP</span>
 </div></header>
-<main class="frame">
- <div class="heading"><div class="title"><h1>Rescue inbox</h1><span id="connected" class="badge">Connecting</span></div>
- <div class="actions"><button id="refresh" aria-label="Refresh inbox" title="Refresh inbox"><i data-icon="refresh"></i></button><button id="new" class="primary"><i data-icon="plus"></i><span>New scenario</span></button></div></div>
- <section id="metrics" aria-label="Workspace metrics"></section>
+<main class="shell">
  <section id="workspace">
-   <aside class="cases">
-     <div class="tools">
-       <div class="row"><h2>Conversations <span id="count"></span></h2><button id="filters" class="icon" title="Filter shipments" aria-label="Filter shipments"><i data-icon="filter"></i></button></div>
-       <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Search name, AWB or brand" aria-label="Search name, AWB or brand"></label>
-       <div id="tabs"></div>
+   <div class="hero">
+    <div><div class="kicker"><span id="clock"></span><i></i><span id="connected">Connecting</span></div>
+    <h1 id="headline">Rescue desk</h1>
+    <div class="row"><button id="review" class="primary" hidden><i data-icon="inbox"></i>Start review</button>
+    <span class="wait" id="longest"></span></div></div>
+    <img src="/rider.png" alt="">
+   </div>
+   <section class="panel desk">
+    <div class="tools split">
+     <div id="tabs" class="tabs"></div>
+     <div class="row">
+      <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Name or AWB" aria-label="Search name, AWB or brand"><kbd>/</kbd></label>
+      <button id="filters" class="btn" aria-label="Filter shipments"><i data-icon="filter"></i>Filters</button>
+      <button id="new" class="primary"><i data-icon="plus"></i><span>New scenario</span></button>
      </div>
-     <div id="queue" class="scroll"></div>
-     <div id="pages" hidden></div>
-   </aside>
+    </div>
+    <div class="tr colnames"><span>Customer / AWB</span><span>Issue &amp; latest reply</span><span>Brand</span><span>COD</span><span>Status</span><button id="sort" class="sort" aria-label="Sort by last update"><i data-icon="sort"></i>Age</button><span></span></div>
+    <div id="queue"></div>
+    <div class="foot split"><small id="count"></small><button data-act="reset">Clear filters</button></div>
+    <div id="pages" hidden></div>
+   </section>
+   <div class="casegrid">
    <article id="thread">
     <div id="person" class="row"></div>
     <div id="messages" class="scroll"></div>
     <div id="controls"></div>
    </article>
    <aside id="details" class="scroll"></aside>
+   </div>
  </section>
+ <section id="history" class="report" hidden></section>
+ <h1 id="insightTitle" hidden>Rescue insights</h1>
+ <section id="metrics" aria-label="Workspace metrics" hidden></section>
  <section id="analysis" hidden></section>
  <footer id="foot"></footer>
 </main>

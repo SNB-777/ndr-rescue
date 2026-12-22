@@ -19,7 +19,7 @@ const env={
 const server=createServer(async (req,res)=>{
   try {
     const path=new URL(req.url,'http://localhost').pathname;
-    const assets={'/':['index.html','text/html'],'/style.css':['style.css','text/css'],
+    const assets={'/rider.png':['rider.png','image/png'],'/':['index.html','text/html'],'/style.css':['style.css','text/css'],
       '/app.js':['app.js','text/javascript'],'/mark.svg':['mark.svg','image/svg+xml']};
     if(Object.hasOwn(assets,path) && req.method==='GET') {
       const [file,type]=assets[path];
@@ -41,5 +41,6 @@ const server=createServer(async (req,res)=>{
     res.end(Buffer.from(await result.arrayBuffer()));
   } catch { res.writeHead(500).end(); }
 });
-server.listen(8787,'127.0.0.1',()=>console.log('Relay is ready. Open http://127.0.0.1:8787/ in your browser. Press Ctrl+C to stop.'));
+const port=Number(process.env.PORT||8787);
+server.listen(port,'127.0.0.1',()=>console.log('Relay is ready. Open http://127.0.0.1:'+port+'/ in your browser. Press Ctrl+C to stop.'));
 setInterval(()=>worker.scheduled(null,env).catch(()=>console.error('Scheduled check failed')),60000).unref();
