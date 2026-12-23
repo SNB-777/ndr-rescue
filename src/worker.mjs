@@ -24,7 +24,7 @@ export function handler(env,options) {
     } catch(e) {
       if (e instanceof Problem) return respond({error:e.message},e.status);
       if (e instanceof Conflict) return respond({error:'case_changed'},409);
-      if (e instanceof TmsError) return respond({error:'tms_unavailable'},[401,403,404,429].includes(e.status)?e.status:502);
+      if (e instanceof TmsError) return respond({error:'tms_unavailable',upstreamStatus:e.status},[401,403,404,429].includes(e.status)?e.status:502);
       return respond({error:'service_unavailable'},503);
     }
   };

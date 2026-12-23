@@ -11,6 +11,18 @@ function fixture(send) {
 }
 const json = value => Response.json(value);
 
+test('Worker client refuses redirects without forwarding the sandbox credential', async () => {
+  let requests=0;
+  const {tms}=fixture(async (url,init)=>{
+    requests++;
+    assert.equal(new URL(url).origin,ORIGIN);
+    assert.equal(init.redirect,'manual');
+    return Response.redirect('https://example.invalid/other-host',307);
+  });
+  await assert.rejects(tms.ndr(),e=>e instanceof TmsError && e.status===307);
+  assert.equal(requests,1);
+});
+
 test('lost write response reuses the same key and body, producing a single simulated booking', async () => {
   const bookings = new Map();
   const requests = [];

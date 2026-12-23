@@ -34,7 +34,7 @@ export function localGate(now = Date.now, wait = sleep) {
   };
 }
 
-export function client(key, { gate = localGate(), send = fetch, wait = sleep,
+export function client(key, { gate = localGate(), send = (url,init)=>fetch(url,init), wait = sleep,
   now = Date.now, random = Math.random, timeout = 8000 } = {}) {
   if (!key || typeof key !== 'string' || /\s/.test(key)) throw new TmsError('bad_key');
   async function request(path, body, operation) {
@@ -52,7 +52,8 @@ export function client(key, { gate = localGate(), send = fetch, wait = sleep,
       try {
         response = await send(ORIGIN + path, {
           method: write ? 'POST' : 'GET', headers, body: payload,
-          redirect: 'error', signal: AbortSignal.timeout(timeout)
+          // Workers supports manual redirects. Never forward credentials to a new host.
+          redirect: 'manual', signal: AbortSignal.timeout(timeout)
         });
         raw = await response.text();
       } catch {

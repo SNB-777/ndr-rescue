@@ -5,10 +5,28 @@
   "compatibility_date": "2026-04-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./public", "run_worker_first": ["/api/*", "/health"] },
-  "vars": { "ENABLE_EVAL": "true", "ENABLE_POLL": "true" },
-  "triggers": { "crons": ["* * * * *"] },
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": [
+      "/api/*",
+      "/health"
+    ]
+  },
+  "vars": {
+    "ENABLE_EVAL": "true",
+    "ENABLE_POLL": "true"
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
   "d1_databases": [
-    { "binding": "DB", "database_name": "relay-ndr", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "relay-ndr",
+      "migrations_dir": "migrations",
+      "database_id": "1e9fb9b2-c0da-4c64-abb1-d06e122addd2"
+    }
   ]
 }
