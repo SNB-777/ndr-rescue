@@ -2,7 +2,7 @@
 
 India AI Open · Forward Deployed Engineer · Build
 
-A pilot to recover failed cash-on-delivery shipments through multilingual web chat. Relay is the operator inbox. It runs locally with a practice workspace and optional sandbox integration. Public deployment is pending.
+A pilot to recover failed cash-on-delivery shipments through multilingual web chat. Relay is the operator inbox. It runs locally with a practice workspace and optional sandbox integration. [Open the live demo](https://relay-ndr-rescue.relaydesk-0e64f771.workers.dev). Practice needs no login.
 
 ## Run locally
 
@@ -34,7 +34,7 @@ Visit http://127.0.0.1:8787/health to check availability. Ctrl+C stops the serve
 Use Node 24 and run `npm ci`. Run `npm run cf:init` once to register a dedicated sandbox tenant and generate separate local and deployment keys. Back up .local/worker-secrets.json securely. Never commit or share it. Losing CASE_SECRET makes existing encrypted records unreadable.
 
 1. Run `npm run cf:local` for the local Worker on port 8795. Run `npm run cf:check` for a deployment dry run.
-2. Run `npx wrangler login` and verify the correct free account with `npx wrangler whoami`. On a fresh account run `npx wrangler d1 create relay-ndr --update-config=false`. Add its database_id to the existing DB binding in wrangler.jsonc. Reuse that database on subsequent deployments.
+2. Run `npx wrangler login` and verify the correct free account with `npx wrangler whoami`. On a fresh account run `npx wrangler d1 create relay-ndr --update-config=false`. Replace the example database_id with your own ID to the existing DB binding in wrangler.jsonc. Reuse that database on subsequent deployments.
 3. Run `npm run cf:deploy` to apply remote migrations and upload the Worker, assets and secrets. This enables the public evaluator and minute schedule. Verify /health, practice chat, operator access and both evaluator routes on the returned URL before submission.
 4. Practice requires no login. For the operator workspace use the OPS_TOKEN from the private deployment file. Never enter the TMS key into the browser.
 
@@ -68,7 +68,7 @@ Keep the ignored `.local/` directory private. Its `probe-private.json` contains 
 - To inspect prepaid status read-only, run `node tools/inspect-prepaid.mjs` with the same optional `--isolated` flag. It omits shipment identifiers, free-text event details and payment URLs. A second timeline event alone does not establish a payment-mode change.
 - On 22 December the isolated run passed all five checks against the real sandbox through the local request handler. Each test shipment had two timeline entries after the action. Prepaid was verified as link sent and payment pending. The other checks covered rescheduling, return, address change and STOP.
 - Local practice review in Brave covered desktop and simulated 320 × 568, 390 × 844 and 768 × 820 viewports. Checks included search, filters, handoffs, two-way chat, Hindi slot correction, Hinglish refusal, pincode correction, Tamil payment pending, STOP, abuse, restricted offers, timeline and metrics. A confirmed return increased resolved cases without raising the rescue rate. These checks used fictional shipments and a simulated transport service.
-- Pending work includes public hosting, live scheduled ingestion checks, evaluation against the deployed URL, authenticated sandbox UI checks and load checks. Voice calls are out of scope on the current free budget.
+- The deployed evaluator passed five sandbox checks covering reattempt, address, prepaid link, return and STOP. Scheduled ingestion and no-reply handoffs were observed in D1 and the operator API. Authenticated UI checks and sustained load testing remain open. Voice calls are out of scope on the current free budget.
 
 See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 
@@ -89,3 +89,5 @@ See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 22 December 2026 - Codex added project instructions for UI review and rubric checks. They guide development only. The deployed agent has no dependency on these files.
 
 22 December 2026 - Codex integrated the selected navy and orange interface, the generated courier illustration, the shipment review queue and the Activity view. Local browser checks with fictional data covered a rejected morning proposal followed by one verified evening reattempt, draft preservation during takeover and STOP. The local practice service simulated the transport responses. The activity feed and metrics cover the current page.
+
+23 December 2026 - Codex investigated overdue reminders, batched the D1 reads and added an overlapping scheduler test. All 39 local tests passed. The deployed worker still has a backlog from the earlier four-action limit.

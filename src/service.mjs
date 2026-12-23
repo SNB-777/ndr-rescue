@@ -62,8 +62,8 @@ export function service(env, {clock=Date.now,scope='eval',makeClient=(key,tenant
     return result;
   }
 
-  async function update(id, text, scheduled) {
-    const c=await store.get(id);
+  async function update(id, text, scheduled, snapshot) {
+    const c=snapshot??await store.get(id);
     if (!c) throw new Problem(404,'conversation_not_found');
     if (!scheduled && (c.scope??'eval')!==scope) throw new Problem(404,'conversation_not_found');
     const now=clock();
@@ -141,8 +141,8 @@ export function service(env, {clock=Date.now,scope='eval',makeClient=(key,tenant
       }
     },
     async sweep() {
-      for(const {id} of await store.due(clock())) {
-        try { await update(id,null,true); }
+      for(const c of await store.due(clock())) {
+        try { await update(c.id,null,true,c); }
         catch(e) { if (!(e instanceof Conflict)) throw e; }
       }
     }

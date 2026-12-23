@@ -1,8 +1,8 @@
 # Architecture decision · pilot
 
-**Status** The local console, evaluator, transport client, persistence, scheduler and operator imports are implemented. Public deployment is pending.
+**Status** The local console, evaluator, transport client, persistence, scheduler and operator imports are implemented. [Open the live demo](https://relay-ndr-rescue.relaydesk-0e64f771.workers.dev). Practice needs no login.
 
-Every minute the scheduled handler checks up to four due cases, then reads one three-record page for the configured operator tenant. A cursor revision prevents overlapping polls from advancing the same cursor twice. Completed pages advance, failed reads retry on the next tick and the last page wraps to page one. Already imported records are skipped by tenant and NDR ID. Only the operator key participates in automatic imports. This pilot throughput cannot guarantee a 30-minute response to a bulk backlog of 2,000 events. Measure queue age before increasing the batch size.
+Every minute the scheduled handler checks up to eight due cases in one database read, then reads one three-record page for the configured operator tenant. A cursor revision prevents overlapping polls from advancing the same cursor twice. Completed pages advance, failed reads retry on the next tick and the last page wraps to page one. Already imported records are skipped by tenant and NDR ID. Only the operator key participates in automatic imports. This pilot throughput cannot guarantee a 30-minute response to a bulk backlog of 2,000 events. Measure queue age before increasing the batch size.
 
 ```mermaid
 flowchart TD
@@ -58,4 +58,4 @@ Enable only with the deployment flag. POST /api/eval/conversations accepts awb a
 
 ## Capacity checks before deployment
 
-At 50 events per page the initial feed needs 40 calls before retries. The TMS allows 30 requests per minute per key. Reserve capacity for interactive turns. Check deployment against [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 quotas](https://developers.cloudflare.com/d1/platform/pricing/) and [model quotas](https://developers.cloudflare.com/workers-ai/platform/pricing/). Measure latency from an incognito browser and replay the evaluation hooks against a separate tenant before submission.
+At three events per minute, 2,000 events take at least 667 polls, about 11 hours. Each silent case needs a reminder and a handoff. Eight scheduled updates per minute allow six for steady arrivals and two for catching up under ideal conditions. The TMS allows 30 requests per minute per key. Reserve capacity for interactive turns. Check deployment against [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 quotas](https://developers.cloudflare.com/d1/platform/pricing/) and [model quotas](https://developers.cloudflare.com/workers-ai/platform/pricing/). Measure latency from an incognito browser and replay the evaluation hooks against a separate tenant before submission.

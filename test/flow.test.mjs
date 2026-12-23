@@ -130,6 +130,25 @@ test('an opt-out cancels pending action, suppresses other shipments, persists af
 test('already opted out in TMS gets no greeting',async t=>{
   assert.deepEqual((await fixture(t,{stopped:true}).start()).messages,[]);
 });
+test('two overlapping sweeps drain a burst without sending duplicate reminders',async t=>{
+  const f=fixture(t), ids=[];
+  for(let i=0;i<11;i++) ids.push((await f.start('pilot','TEST'+i)).conversation_id);
+  f.advance(REMIND_MS);
+  await f.sweep();
+  const snapshots=()=>Promise.all(ids.map(f.get));
+  assert.equal((await snapshots()).filter(c=>c.reminded).length,8);
+  await Promise.all([f.sweep(),f.sweep()]);
+  f.advance(REMIND_MS);
+  await f.sweep();
+  await f.sweep();
+  for(const c of await snapshots()){
+    assert.equal(c.status,'human');
+    assert.equal(c.events.filter(e=>e.type==='agent').length,2);
+    assert.equal(c.events.filter(e=>e.type==='handoff').length,1);
+  }
+  assert.equal(f.writes.length,0);
+});
+
 test('one reminder then silent handoff survives repeated scheduler calls',async t=>{
   const f=fixture(t);
   const {conversation_id:id}=await f.start();

@@ -56,7 +56,10 @@ export function repository(db,secret) {
       return !!(await sql('SELECT 1 FROM suppressed WHERE contact=?',contact).first());
     },
     async due(now) {
-      return (await sql('SELECT id FROM cases WHERE due<=? ORDER BY due LIMIT 4',now).all()).results;
+      // Three new cases per minute can produce six scheduled transitions per minute.
+      // Read snapshots together to leave D1 query capacity for polling and retries.
+      const rows=await sql('SELECT id,version,sealed FROM cases WHERE due<=? ORDER BY due LIMIT 8',now).all();
+      return Promise.all(rows.results.map(unpack));
     }
   };
 }
