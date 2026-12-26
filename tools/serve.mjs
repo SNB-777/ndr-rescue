@@ -22,6 +22,7 @@ const server=createServer(async (req,res)=>{
     const path=new URL(req.url,'http://localhost').pathname;
     const assets={'/rider.png':['rider.png','image/png'],'/':['index.html','text/html'],'/style.css':['style.css','text/css'],
       '/app.js':['app.js','text/javascript'],'/assistant.js':['assistant.js','text/javascript'],
+      '/insights.js':['insights.js','text/javascript'],
       '/cost.js':['cost.js','text/javascript'],'/mark.svg':['mark.svg','image/svg+xml']};
     if(Object.hasOwn(assets,path) && req.method==='GET') {
       const [file,type]=assets[path];

@@ -38,6 +38,7 @@
       <button id="new" class="primary"><i data-icon="plus"></i><span>New scenario</span></button>
      </div>
     </div>
+    <button id="clearInsight" hidden data-act="reset"></button>
     <div class="tr colnames"><span>Customer / AWB</span><span>Issue &amp; latest reply</span><span>Brand</span><span>COD</span><span>Status</span><button id="sort" class="sort" aria-label="Sort by last update"><i data-icon="sort"></i>Age</button><span></span></div>
     <div id="queue"></div>
     <div class="foot split"><small id="count"></small><button data-act="reset">Clear filters</button></div>
@@ -53,7 +54,7 @@
    </div>
  </section>
  <section id="history" class="report" hidden></section>
- <h1 id="insightTitle" hidden>Rescue insights</h1>
+ <div id="insightTitle" class="split" hidden><h1>Rescue insights</h1><small id="scope"></small></div>
  <section id="metrics" aria-label="Workspace metrics" hidden></section>
  <section id="analysis" hidden></section>
  <section id="economics" class="insight" hidden>

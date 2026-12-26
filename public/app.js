@@ -1,5 +1,6 @@
 import {costReport} from './cost.js';
 import {answer} from './assistant.js';
+import {charts,outcome,slices} from './insights.js';
 const $=s=>document.querySelector(s);
 const shapes={
   ask:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 13h5',
@@ -39,7 +40,9 @@ const box=(s,cls='')=>`<span class="badge ${cls}">${esc(s)}</span>`;
 const empty=text=>`<p class="empty">${esc(text)}</p>`;
 let records=[],chosen=null,tab='All',reason='',state='',offset=0,total=0,live=false,canConnect=false,auth='',page=1,insights=false,dialog='',busy=false,refreshing=false,last='',timer;
 const current=()=>records.find(c=>c.id===chosen);
-const list=()=>records.filter(c=>(!reason||reason===c.reason)&&(!state||state===c.status)&&
+const dimensions={reason:reasons,lang:langs};
+let groupBy='reason',insightFilter=null;
+const list=()=>records.filter(c=>(!insightFilter||insightFilter.matches(c))&&(!reason||reason===c.reason)&&(!state||state===c.status)&&
   [c.alias,c.awb,c.brand,c.city].join(' ').toLowerCase().includes($('#search').value.toLowerCase().trim()));
 const tabs={
   All:()=>true,
@@ -127,11 +130,21 @@ function estimate(){
     :'Check the amounts and delivery count.';
 }
 $('#economics').addEventListener('input',estimate);
+// The legend doubles as a key for the stacked bars, including with a keyboard.
+function highlightOutcome(){
+  const key=$('.legend button:hover')?.dataset.value || $('.legend button:focus-visible')?.dataset.value;
+  for(const block of document.querySelectorAll('[data-segment]')){
+    block.classList.toggle('dimmed',!!key && block.dataset.segment!==key);
+  }
+}
+for(const event of ['pointerover','pointerleave','focusin','focusout']){
+  $('#analysis').addEventListener(event,()=>requestAnimationFrame(highlightOutcome));
+}
 function renderMetrics(){
   if(!$('#history').hidden)historyView();
   const contacted=records.filter(c=>c.events.some(e=>e.type==='agent')).length;
   const resolved=records.filter(c=>c.status==='resolved' && c.resolvedAt);
-  const rescued=resolved.filter(c=>['reattempt','address_update'].includes(c.lastAction)).length;
+  const rescued=resolved.filter(c=>outcome(c)==='fixed').length;
   const nextCohort=records.map(c=>c.id).sort().join(',');
   if(nextCohort!==cohort){
     $('#spend').value=''; $('#delivered').value=''; cohort=nextCohort;
@@ -149,12 +162,16 @@ function renderMetrics(){
   ];
   $('#metrics').innerHTML=values.map(([name,value,g,k,h])=>`<div class="kpi" title="${esc(h)}"><div class="symbol" style="background:${palette[k][0]};color:${palette[k][1]}">${icon(g)}</div><div><small>${name}</small><strong>${value}</strong></div>${k===1?'<span class="hint">Proxy</span>':''}</div>`).join('');
   $('#foot').textContent=(live?'Sandbox TMS · Current page only':'Practice · Fictional cases, simulated TMS')+'   /   Times in IST   /   Rescue rate = verified reattempts and address updates ÷ contacted. Delivery outcomes are unknown.';
-  const chart=(title,field,options)=>`<div class="insight"><h2>${title}</h2>${Object.entries(options).map(([k,name])=>{
-    const n=records.filter(c=>c[field]===k).length;
-    return `<div class="plot"><div class="row"><span>${name}</span><b>${n}</b></div><div class="track"><div style="width:${n*100/(records.length||1)}%"></div></div></div>`;
-  }).join('')}</div>`;
-  $('#analysis').innerHTML=chart('Why delivery failed','reason',reasons)+chart('Current outcomes','status',statuses)+chart('Conversation language','lang',langs)+
-    `<div class="insight"><h2>What needs attention?</h2><p>Human review needed in ${records.filter(c=>c.status==='human').length} cases. Pending payments · ${records.filter(c=>c.status==='payment_pending').length}</p><p>${rescued} of ${contacted} contacted cases have a verified reattempt or address update. A payment link alone does not count.</p><p>Resolution time includes confirmed returns and excludes open cases. All metrics use the current page.</p><button data-act="attention">Review handoffs</button></div>`;
+
+  $('#scope').textContent=(live?'Sandbox':'Practice')+' · Current page · '+records.length+' of '+total+' shipments';
+  const review=records.filter(tabs['Needs attention']);
+  const check=review.filter(c=>c.uncertain).length;
+  $('#analysis').innerHTML=charts(records,groupBy,dimensions[groupBy])+(records.length?`
+    <section class="reviewBand">
+      <div><h2>${review.length?review.length+' shipment'+(review.length===1?' needs':'s need')+' human review':'No handoffs waiting'}</h2>
+      <p>${check?check+' awaiting TMS verification. ':''}Rescue rate counts verified reattempts and address updates (${rescued}) across contacted cases (${contacted}). Delivery is still unconfirmed.</p></div>
+      ${review.length?`<button data-act="attention">Review handoffs ${icon('next')}</button>`:''}
+    </section>`:'');
 }
 
 const stamp=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short'});
@@ -182,6 +199,8 @@ function renderQueue() {
   $('#longest').innerHTML=urgent.length?icon('clock')+'Longest wait <b>'+age(updated(urgent[0]))+'</b>':records.length?'No handoffs on this page':'Use the workspace controls to begin';
   $('#count').textContent=rows.length+' of '+records.length+' shipments on this page';
   $('#filters').classList.toggle('used',!!(reason||state));
+  $('#clearInsight').hidden=!insightFilter;
+  if(insightFilter)$('#clearInsight').textContent='Insights · '+insightFilter.name+'  ×';
   const names={All:'All shipments','Needs attention':'Review',Active:'Active',Closed:'Closed'};
   $('#tabs').innerHTML=Object.keys(tabs).map(k=>`<button class="${tab===k?'on':''} ${k==='Needs attention'?'review':''}" data-tab="${k}" aria-pressed="${tab===k}">${names[k]} <span>${filtered.filter(tabs[k]).length}</span></button>`).join('');
   $('#queue').innerHTML=rows.map(shipmentRow).join('') || empty(live&&!records.length?'Import an AWB or sync open reports to begin.':'No matches. Try clearing the filters.');
@@ -265,7 +284,7 @@ function render() {
     }
   }
 }
-function resetFilters(){tab='All';state=reason=$('#search').value='';}
+function resetFilters(){insightFilter=null;tab='All';state=reason=$('#search').value='';}
 
 const modal=$('#modal');
 function closeModal(){
@@ -388,6 +407,22 @@ $('#search').oninput=render;
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||busy)return;
+  if(b.dataset.group){
+    groupBy=b.dataset.group;
+    renderMetrics();
+    $('#analysis [aria-pressed="true"]').focus({preventScroll:true});
+    return;
+  }
+  if(b.dataset.slice){
+    const field=b.dataset.slice;
+    const slice=slices(records,field,dimensions[field]).find(s=>s.value===b.dataset.value);
+    if(!slice)return notice('This group is empty. Refresh the desk.');
+    resetFilters();
+    insightFilter={name:slice.name,matches:slice.matches};
+    switchView(false);render();
+    $('#clearInsight').focus();
+    return;
+  }
   if(b.dataset.question)return ask(b.dataset.question);
   if(b.dataset.inspect){
     const c=records.find(row=>row.id===b.dataset.inspect);
@@ -435,5 +470,6 @@ document.addEventListener('submit',async e=>{
     switchView(false);await act({action:f.dataset.form,...values});
   }
 });
+if(location.hash==='#insights')switchView(true);
 refresh(true).catch(e=>notice(e.message));
 setInterval(()=>{if(!document.hidden&&!busy)refresh()},8000);

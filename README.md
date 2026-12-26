@@ -27,7 +27,7 @@ Relay saves the operation **before** sending it. Retries reuse its ID. If Relay 
 | Evidence | What it measures |
 | --- | --- |
 | [**5/5 live checks**](tools/check-eval.mjs) | Fresh sandbox shipments through both public evaluator routes. Each timeline recorded one failure and one action. |
-| [**54 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
+| [**57 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
 | [**300/300 outcomes**](tools/replay.mjs) | Supplied development conversations. Hidden-case accuracy is unknown. |
 | [**2,000 NDRs imported**](docs/discovery.md) | Sandbox volume. Actual delivery requires carrier confirmation. |
 
@@ -37,7 +37,7 @@ Relay saves the operation **before** sending it. Retries reuse its ID. If Relay 
 - **Chat** supports English, Hindi, Hinglish and Tamil. Correct an address, check pincode serviceability, reschedule, request a prepaid link or confirm a return. STOP suppresses outreach. Silence gets one reminder, then a handoff.
 - **Ask Relay** answers operational questions using the current page. Ask “Who needs review first?”, open the suggested shipment and ask “Was this confirmed?”. It can explain a case but cannot write to the TMS.
 - **Brand rules** control tone, languages and allowed actions. In **New scenario**, choose **Cash unavailable** and **Pilot Direct**. Ask to pay online. The cash-only policy routes the conversation to an operator.
-- **Insights** reports the current page. On a fresh demo, enter ₹12 spend and one confirmed delivery. Two accepted actions cost ₹6 each. The single rescue costs ₹12, above the client's ₹10 review threshold.
+- **Insights** shows outcomes on the current page. Select an outcome, issue or language to open the matching shipments. On a fresh demo, enter ₹12 spend and one confirmed delivery. Two accepted actions cost ₹6 each. The single rescue costs ₹12, above the client's ₹10 review threshold.
 - **Limits** include a web chat instead of a production WhatsApp connection, manual carrier reconciliation and no outbound voice calls. A payment link stays pending until payment can be verified.
 
 </details>
@@ -85,6 +85,7 @@ The [live harness](tools/check-eval.mjs) exercises [both evaluator endpoints](AR
 | 23 Dec | Codex traced a reminder backlog, batched database reads and added a test for overlapping scheduler runs. The deployed scheduler processed eight updates in a sampled minute. |
 | 26 Dec | Codex helped test multilingual corrections, brand policies and cost calculations. Replay exposed six Hindi abuse regressions. Reordering the checks restored all 300 outcomes. Codex prepared the documentation and retry diagram. Further checks caught generic write acknowledgements, ambiguous consent and decorated STOP commands. Regression tests cover all three. |
 | 26 Dec | Codex authored the additional challenge cases and implemented Ask Relay, explicit language selection and a customer handoff button. Browser checks covered queue priority, a Tamil switch and takeover. |
+| 26 Dec | Codex built interactive outcome charts. Local browser checks compared issue, language and outcome counts with the matching shipments in the desk. |
 
 At runtime a [local classifier](src/interpret.mjs) helps route unclear language. It cannot approve a write. No customer messages go to an external language model.
 
