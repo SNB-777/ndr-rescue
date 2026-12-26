@@ -461,3 +461,23 @@ footer{margin:16px 0}
  .tabs{gap:3px}
  .kicker{gap:4px;letter-spacing:0}
 }
+
+/* Ask Relay shares the same modal shell as the desk. */
+#ask{border:1px solid #526581;background:#163356;color:white;margin-right:10px;padding:8px 12px}
+#ask:hover{background:#224571}
+#ask i{display:flex;color:#ff9266}
+.advisor{display:grid;gap:13px;margin-top:6px;min-width:0}
+.advisor .scope,.advisor small{font-size:12px;color:var(--soft)}
+.answers{height:clamp(145px,34dvh,340px);overflow:auto;background:#f4f7fb;border-radius:12px;padding:14px}
+.answers>div+div{margin-top:12px}
+.asked,.answered{width:fit-content;max-width:92%;font-size:14px;padding:10px 13px;overflow-wrap:anywhere;line-height:1.55}
+.asked{background:var(--nav);color:white;margin:0 0 9px auto;border-radius:14px 14px 3px 14px}
+.answered{border-radius:3px 14px 14px;border:1px solid var(--line);background:white}
+.answered button{display:block;color:var(--accent);font-size:13px;padding:6px 0 0}
+.prompts{display:flex;gap:6px;flex-wrap:wrap}
+.prompts button{font-size:12px;padding:6px 9px;border:1px solid #ccd7e6;border-radius:18px}
+.prompts button:hover{background:#eef4fb}
+.advisor .compose input{margin:0;padding:11px;font-size:16px}
+@media(max-width:960px){#ask{margin-right:3px;padding:7px}#ask span{display:none}}
+@media(max-width:440px){.bar #refresh{display:none}.bar .logo img{width:28px}.bar .logo{font-size:18px}.advisor{gap:10px}#ask{padding:6px}}
+@media(max-width:365px){.bar .logo{font-size:0;gap:0}.bar nav button{padding-inline:5px}}

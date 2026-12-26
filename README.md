@@ -26,7 +26,7 @@ Relay saves the operation **before** sending it. Retries reuse its ID. If Relay 
 
 | Evidence | What it measures |
 | --- | --- |
-| [**50 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
+| [**54 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
 | [**300/300 outcomes**](tools/replay.mjs) | Supplied development conversations. Hidden-case accuracy is unknown. |
 | [**2,000 NDRs imported**](docs/discovery.md) | Sandbox volume. Actual delivery requires carrier confirmation. |
 
@@ -34,6 +34,7 @@ Relay saves the operation **before** sending it. Retries reuse its ID. If Relay 
 <summary><strong>Feature status and two more demos</strong></summary>
 
 - **Chat** supports English, Hindi, Hinglish and Tamil. Correct an address, check pincode serviceability, reschedule, request a prepaid link or confirm a return. STOP suppresses outreach. Silence gets one reminder, then a handoff.
+- **Ask Relay** answers operational questions using the current page. Ask “Who needs review first?”, open the suggested shipment and ask “Was this confirmed?”. It can explain a case but cannot write to the TMS.
 - **Brand rules** control tone, languages and allowed actions. In **New scenario**, choose **Cash unavailable** and **Pilot Direct**. Ask to pay online. The cash-only policy routes the conversation to an operator.
 - **Insights** reports the current page. On a fresh demo, enter ₹12 spend and one confirmed delivery. Two accepted actions cost ₹6 each. The single rescue costs ₹12, above the client's ₹10 review threshold.
 - **Limits** include a web chat instead of a production WhatsApp connection, manual carrier reconciliation and no outbound voice calls. A payment link stays pending until payment can be verified.
@@ -63,9 +64,12 @@ With Python 3, Node.js 24 and the organizer's unmodified archive, run
 
 ```sh
 python tools/replay.py "path/to/dellivery_pack_v1.zip"
+node tools/challenge.mjs
 ```
 
 The [replay](tools/replay.mjs) checks the outcome, write count, confirmations and relevant payload fields. The 300 cases contain 130 distinct customer turn sequences. The agent never sees the labels.
+
+The [additional challenge set](tools/challenge.mjs) covers 25 fictional conversations per language. The first run passed 96/100. After fixing four phrasing gaps all 100 passed. Both sets are development evidence.
 
 The [live harness](tools/check-eval.mjs) exercises [both evaluator endpoints](ARCHITECTURE.md#evaluator-contract). A prior deployment passed all five sandbox checks. The latest release passed all five hosted practice flows. A fresh sandbox run was blocked by HTTP 500 during tenant creation.
 
@@ -79,6 +83,7 @@ The [live harness](tools/check-eval.mjs) exercises [both evaluator endpoints](AR
 | 22 Dec | ChatGPT and Codex helped analyse the pilot, build the workflow, design the console and generate the courier illustration. Sandbox readback exposed a pending payment link, so the desk now separates link issuance from payment. |
 | 23 Dec | Codex traced a reminder backlog, batched database reads and added a test for overlapping scheduler runs. The deployed scheduler processed eight updates in a sampled minute. |
 | 26 Dec | Codex helped test multilingual corrections, brand policies and cost calculations. Replay exposed six Hindi abuse regressions. Reordering the checks restored all 300 outcomes. Codex prepared the documentation and retry diagram. Further checks caught generic write acknowledgements, ambiguous consent and decorated STOP commands. Regression tests cover all three. |
+| 26 Dec | Codex authored the additional challenge cases and implemented Ask Relay, explicit language selection and a customer handoff button. Browser checks covered queue priority, a Tamil switch and takeover. |
 
 At runtime a [local classifier](src/interpret.mjs) helps route unclear language. It cannot approve a write. No customer messages go to an external language model.
 

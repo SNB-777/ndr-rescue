@@ -1,9 +1,15 @@
 // Local interpretation. No customer text leaves the service for inference.
+export function languageRequest(s){
+  // A standalone preference, never a substring of a delivery instruction.
+  const m=s.match(/^(?:please )?(?:(?:speak|reply|talk|chat|continue) (?:in )?)?(english|hinglish|hindi|हिंदी|हिन्दी|tamil|தமிழ்|தமிழில்)(?: (?:please|mein|me|में|बोलिए|பேசுங்கள்))*[.!?।]*$/u);
+  if(!m)return null;
+  return ({english:'en',hinglish:'hinglish',hindi:'hi','हिंदी':'hi','हिन्दी':'hi'})[m[1]]||'ta';
+}
 export function language(text, current) {
   if (/\b(naalaiku|naalaikku|naalai|inniku|kaalai|madhiyam|maalai|seri)\b/i.test(text)) return 'ta';
   if (/[\u0b80-\u0bff]/u.test(text)) return 'ta';
   if (/[\u0900-\u097f]/u.test(text)) return 'hi';
-  if (/\b(haan|han|ji|sahi|hai|ghar|mera|maine|nahi|nhi|kal|aaj|parso[n]?|subah|shaam|dopahar|chahiye|bhai|bhej\w*|karo|pehle|galat|kam|pagal|kyun|band|do toh|toh|kya|mat|abhi|paas|kaun|achha|batao|lunga|wapas|tum|aana)\b/i.test(text)) return 'hinglish';
+  if (/\b(haan|han|ji|sahi|hai|ghar|mera|maine|nahi|nhi|kal|aaj|parso[n]?|subah|savere|sawere|shaam|dopahar|chahiye|bhai|bhej\w*|karo|pehle|galat|kam|pagal|kyun|band|do toh|toh|kya|mat|abhi|paas|kaun|achha|batao|lunga|wapas|tum|aana)\b/i.test(text)) return 'hinglish';
   if (/\b(please|can you|my|your|tomorrow|today|want|sorry|need|give me|help|thanks|i was|yes|morning|afternoon|evening|return|send me)\b/i.test(text)) return 'en';
   return current || 'en';
 }
@@ -69,8 +75,8 @@ export function schedule(s, now) {
   const today = new Date(istDate(now)).getUTCDay();
   weekdays.forEach((pattern,i)=>{if(pattern.test(s)) add((i-today+7)%7);});
   const slots = [];
-  if (/\b(morning|subah|savera|sawere|forenoon|kaalai)\b|सुबह|सवेरे|காலை/u.test(s)) slots.push('morning');
-  if (/\b(afternoon|noon|dopahar|dopaher|dophr|dupehar|madhiyam)\b|दोपहर|மதியம்|பிற்பகல்/u.test(s)) slots.push('afternoon');
+  if (/\b(morning|subah|savera|savere|sawere|forenoon|kaalai)\b|सुबह|सवेरे|காலை/u.test(s)) slots.push('morning');
+  if (/\b(afternoon|after lunch|noon|dopahar|dopaher|dophr|dupehar|madhiyam)\b|दोपहर|மதியம்|மதிய நேரம்|பிற்பகல்/u.test(s)) slots.push('afternoon');
   if (/\b(evening|sham|shaam|eve|maalai)\b|शाम|மாலை/u.test(s)) slots.push('evening');
   return {date:dates[0],slot:slots[0],ambiguous:new Set(dates).size>1 || slots.length>1};
 }

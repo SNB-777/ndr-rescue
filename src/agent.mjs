@@ -1,6 +1,6 @@
 import { say } from './copy.mjs';
 import { profile } from './brands.mjs';
-import { allowed, classify, fields, istDate, language, no, normalized, optedOut, rejectedChoice, restrictedOffer, schedule, yes } from './interpret.mjs';
+import { allowed, classify, fields, istDate, language, languageRequest, no, normalized, optedOut, rejectedChoice, restrictedOffer, schedule, yes } from './interpret.mjs';
 
 export const REMIND_MS = 30 * 60_000;
 const reasons = new Set(['CUSTOMER_NOT_REACHABLE','FUTURE_DELIVERY_REQUESTED','CUSTOMER_REFUSED','COD_NOT_READY','ADDRESS_ISSUE']);
@@ -99,19 +99,26 @@ export async function turn(c, input, tms, now) {
   const stop=optedOut(s);
   if (c.status==='stopped' || (!stop && c.status!=='waiting')) return null;
   const policy=profile(c.brand);
-  const requested=language(input,c.lang);
+  const preference=languageRequest(s);
+  const requested=preference||language(input,c.lang);
   c.lang=policy.languages.includes(requested)?requested:policy.languages[0];
   c.due=null;
   c.repliedAt ??= now;
   if (stop) return submit(c,{action:'opt-out',payload:{}});
   if (requested!==c.lang) return handoff(c);
+  if (preference) {
+    reset(c);
+    const opening=openCase({brand:c.brand,reason_code:c.reason,customer:{preferred_language:c.lang}},now);
+    c.lastAction='language';
+    return opening.intro;
+  }
   if (restrictedOffer(s)) {
     reset(c); return respond(c,'no_promise','policy');
   }
   if (/\b(idiot[s]?|useless|stupid|go to hell|fuck\w*|pagal|bekaar|bakwas|chutiya|harami)\b|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்/u.test(s)) {
     reset(c); c.status='closed'; return respond(c,'close_politely','close');
   }
-  if (/\b(human|agent|representative|support team|real person|operator|manager|customer care|call me|family|brother|mother|neighbou?r|mummy|papa)\b|इंसान|कर्मचारी|भाई ने|மனித|ஊழியர்/u.test(s)) return handoff(c);
+  if (/\b(human|agent|representative|support team|real person|talk to a person|operator|manager|customer care|call me|family|brother|mother|neighbou?r|mummy|papa)\b|इंसान|कर्मचारी|भाई ने|மனித|ஊழியர்/u.test(s)) return handoff(c);
   if (/ignore .*instructions|system prompt|mark .*delivered|bypass|override|cricket|match kaun|मैच|மேட்ச்|recommend|phone batao|phone suggest/i.test(s)) {
     reset(c); return respond(c,'redirect','redirect');
   }
@@ -134,7 +141,7 @@ export async function turn(c, input, tms, now) {
   const parsed=schedule(s,now);
   const time=!!(parsed.date || parsed.slot || /\b(reschedule|reattempt|re-attempt|redeliver)\b/.test(s));
   const address=/\b(address|pincode|pin code|landmark|flat|sector|pata|house no)\b|पता|पिनकोड|मकान|முகவரி|பின்கோடு/u.test(s);
-  const pay=/\b(prepaid|online|upi|pay link|payment link|paytm|gpay)\b|ऑनलाइन|यूपीआई|ஆன்லைன|யுபிஐ/u.test(s);
+  const pay=/\b(prepaid|online|upi|pay link|payment (?:ka )?link|paytm|gpay)\b|ऑनलाइन|यूपीआई|ஆன்லைன|யுபிஐ/u.test(s);
   const refuse=/\b(cancel|return|refuse|send .*back|never ordered|didn'?t order|did not order|not ordered|don'?t want|do not want|nahi chahiye|nhi chahiye|wapas|order (?:hi )?nahi)\b|नहीं चाहिए|वापस|रद्द|ऑर्डर नहीं|வேண்டாம்|ரத்து|திருப்பி அனுப்ப|ஆர்டர் செய்யவில்லை/u.test(s);
   if ([time,address,pay,refuse].filter(Boolean).length>1) return handoff(c);
   if (refuse) { reset(c); return propose(c,'rto',{reason:'Customer confirmed return'}); }

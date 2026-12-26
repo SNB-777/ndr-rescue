@@ -34,6 +34,12 @@ Consider a customer who changes an evening delivery to morning. The courier syst
 
 Local inference keeps customer text out of third-party model prompts. Unfamiliar phrasing is the trade-off. The [development replay](tools/replay.mjs) includes repeated phrases, so [separate challenge tests](test/guardrails.test.mjs) cover rejected time slots, payment negation and language changes.
 
+## Operator questions
+
+[Ask Relay](public/assistant.js) runs in the browser. It matches a limited set of questions to summaries of the current page, ignoring free-text messages. It uses status and event types to explain write evidence and sorts handoffs by uncertain writes first, then oldest activity. Questions never leave the tab. Opening a suggested shipment is the only navigation action. The assistant cannot issue TMS commands. Its ten most recent answers disappear when the dialog closes.
+
+Customers can request a language directly. A switch discards the previous proposal and asks again in the requested language. Brand restrictions and STOP still apply.
+
 ## Operational decisions
 
 | Situation | Decision |

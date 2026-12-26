@@ -1,6 +1,8 @@
 import {costReport} from './cost.js';
+import {answer} from './assistant.js';
 const $=s=>document.querySelector(s);
 const shapes={
+  ask:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 9h8M8 13h5',
   pulse:'M2 12h5l3-8 4 16 3-8h5',sort:'M8 4v15m-4-4 4 4 4-4m4 5V5m-4 4 4-4 4 4',next:'M10 6l6 6-6 6',
   inbox:'M3 13l3-9h12l3 9v7H3zm0 0h5l2 3h4l2-3h5',
   chart:'M4 20v-9m6 9V4m6 16V8m5 12H2',
@@ -254,6 +256,7 @@ function render() {
   if(!chosen)$('#workspace').classList.remove('opened');
   renderMetrics();renderQueue();renderThread();
   if(dialog==='phone'&&$('#modal').open) { if(current()&&before===chosen) phone();else closeModal(); }
+  if(dialog==='assistant'&&modal.dataset.caseId&&modal.dataset.caseId!==current()?.id) closeModal();
   if(editing && before===chosen){
     const input=document.getElementById(focused.id);
     if(input){
@@ -267,6 +270,7 @@ function resetFilters(){tab='All';state=reason=$('#search').value='';}
 const modal=$('#modal');
 function closeModal(){
   const wasChat=dialog==='phone';
+  delete modal.dataset.caseId;
   dialog='';document.body.append($('#notice'));modal.close();modal.innerHTML='';
   if(wasChat&&!current()){
     $('#workspace').classList.remove('opened');render();
@@ -278,6 +282,34 @@ function show(kind,title,html) {
   modal.innerHTML=`<div class="modalBody"><div class="row"><h2>${esc(title)}</h2><button class="icon" aria-label="Close" data-act="close">${icon('close')}</button></div>${html}</div>`;
   if(!modal.open)modal.showModal();
 }
+function openAssistant(){
+  const c=$('#workspace').classList.contains('opened')?current():null;
+  const prompts=c?['Show timeline','Next step','Who needs review first?','Rescue rate']:
+    ['Queue overview','Who needs review first?','Rescue rate','Cost per rescue'];
+  show('assistant','Ask Relay',`<section class="advisor">
+    <div class="scope">${live?'Sandbox':'Practice'} · ${esc(c?.awb||'Current page')} · Read only</div>
+    <div class="answers" role="log" aria-label="Assistant conversation"></div>
+    <div class="prompts">${prompts.map(q=>`<button type="button" data-question="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <form data-form="ask" class="compose"><input name="question" aria-label="Ask about operations" maxlength="180" autocomplete="off" required placeholder="Ask about a case or the queue"><button class="primary" aria-label="Ask question">${icon('send')}</button></form>
+    <small>Local answers from this page. Closing clears this chat.</small>
+  </section>`);
+  modal.dataset.caseId=c?.id||'';
+  ask(c?'What happened here?':'Queue overview',false);
+  $('.advisor input').focus();
+}
+function ask(question,echo=true){
+  if(dialog!=='assistant'||!question.trim())return;
+  const log=$('.answers'), input=$('.advisor input');
+  const selected=records.find(c=>c.id===modal.dataset.caseId);
+  const reply=answer(question,records,selected);
+  const message=document.createElement('div');
+  message.innerHTML=(echo?`<div class="asked">${esc(question)}</div>`:'')+
+    `<div class="answered">${esc(reply.text)}${reply.id&&reply.id!==selected?.id?`<button type="button" data-inspect="${esc(reply.id)}">Open shipment →</button>`:''}</div>`;
+  log.append(message);
+  if(log.children.length>10)log.firstElementChild.remove();
+  scrollEnd(log);input.value='';input.focus({preventScroll:true});
+}
+$('#ask').onclick=openAssistant;
 function phone(){
   const c=current();dialog='phone';
   const draft=$('#chatText')?.value||'';
@@ -288,6 +320,7 @@ function phone(){
     ({CUSTOMER_NOT_REACHABLE:['Tomorrow morning','Kal shaam ko'],ADDRESS_ISSUE:['Flat 21, Lake Road, near City Park, pincode 411021'],
       CUSTOMER_REFUSED:['Return the parcel','Kal subah aana'],COD_NOT_READY:['Can I pay online?','ஆன்லைனில் செலுத்தலாமா?'],
       FUTURE_DELIVERY_REQUESTED:['कल सुबह','Tomorrow evening']})[c.reason]||[];
+  if(c.status==='waiting')quick.push('Talk to a person');
   modal.innerHTML=`<section class="phone"><div class="row"><div class="identity"><img src="/mark.svg" width="36" height="36" alt=""><div><h2>Dellivery support</h2>${small('Customer view · '+c.awb)}</div></div>
    <button aria-label="Close customer chat" data-act="close" class="icon">${icon('close')}</button></div>
    <div class="phoneLog">${bubbles(c,true)}</div>
@@ -355,6 +388,14 @@ $('#search').oninput=render;
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||busy)return;
+  if(b.dataset.question)return ask(b.dataset.question);
+  if(b.dataset.inspect){
+    const c=records.find(row=>row.id===b.dataset.inspect);
+    closeModal();
+    if(!c)return notice('Page changed. Refresh the desk.');
+    returnY=window.scrollY;switchView(false);resetFilters();chosen=c.id;
+    $('#workspace').classList.add('opened');render();return;
+  }
   if(b.dataset.tab){tab=b.dataset.tab;state='';render();return;}
   if(b.dataset.id){
     returnY=window.scrollY;
@@ -381,6 +422,7 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   if(busy)return;
   const f=e.target, values=Object.fromEntries(new FormData(f));
+  if(f.dataset.form==='ask')return ask(values.question);
   if(f.dataset.compose){
     const input=f.querySelector('input');
     if(input.value.trim())await act({action:f.dataset.compose,id:chosen,text:input.value});
