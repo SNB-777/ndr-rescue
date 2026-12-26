@@ -1,5 +1,12 @@
 // Template order: English, Roman Hindi, Hindi, Tamil. Only approved copy reaches the customer.
 const phrases = {
+  warm: ['Hello!', 'Namaste!', 'नमस्ते!', 'வணக்கம்!'],
+  formal: ['Delivery service notice.', 'Delivery ki soochna.', 'डिलीवरी की सूचना।', 'விநியோக அறிவிப்பு.'],
+  codTime: [
+    'Cash was unavailable. Which day and time would work for a cash delivery?',
+    'Cash nahi tha. Cash delivery ke liye kis din aur kis samay aayein?',
+    'नकद उपलब्ध नहीं था। नकद भुगतान के लिए किस दिन और किस समय आएँ?',
+    'பணம் தயாராக இல்லை. பணம் கொடுத்துப் பெற எந்த நாளில், எந்த நேரத்தில் வரலாம்?'],
   CUSTOMER_NOT_REACHABLE: [
     "We couldn't reach you for delivery. Which day and time would work for another attempt?",
     "Delivery ke waqt aapse baat nahi ho paayi. Kis din aur kis samay dobara aayein?",

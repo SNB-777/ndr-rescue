@@ -47,6 +47,7 @@ export async function desk(request,env,options={}) {
   if(!input || typeof input!=='object') refuse(400,'invalid_input');
   const {action,id,text}=input;
   if(action==='new' && !live) {
+    if(input.brand!==undefined && !['boAt','Pilot Direct'].includes(input.brand)) refuse(400,'invalid_brand');
     if(count>=20) refuse(409,'practice_limit');
     if(!reasons.includes(input.reason)||!['en','hi','ta','hinglish'].includes(input.lang)) refuse(400,'invalid_scenario');
     return send({id:(await createPractice(store,key,tenant,count,now(),input)).id});

@@ -1,3 +1,4 @@
+import {costReport} from './cost.js';
 const $=s=>document.querySelector(s);
 const shapes={
   pulse:'M2 12h5l3-8 4 16 3-8h5',sort:'M8 4v15m-4-4 4 4 4-4m4 5V5m-4 4 4-4 4 4',next:'M10 6l6 6-6 6',
@@ -116,11 +117,26 @@ async function act(body) {
   } catch(e) {notice(e.message);}
   finally {busy=false;}
 }
+let cohort='',accepted=0;
+function estimate(){
+  const spend=$('#spend'), delivered=$('#delivered');
+  $('#estimate').textContent=spend.validity.valid && delivered.validity.valid
+    ?costReport(spend.value,delivered.value,accepted)
+    :'Check the amounts and delivery count.';
+}
+$('#economics').addEventListener('input',estimate);
 function renderMetrics(){
   if(!$('#history').hidden)historyView();
   const contacted=records.filter(c=>c.events.some(e=>e.type==='agent')).length;
   const resolved=records.filter(c=>c.status==='resolved' && c.resolvedAt);
   const rescued=resolved.filter(c=>['reattempt','address_update'].includes(c.lastAction)).length;
+  const nextCohort=records.map(c=>c.id).sort().join(',');
+  if(nextCohort!==cohort){
+    $('#spend').value=''; $('#delivered').value=''; cohort=nextCohort;
+  }
+  accepted=rescued;
+  $('#delivered').max=rescued;
+  estimate();
   const times=resolved.map(c=>(c.resolvedAt-c.opened)/60000).sort((a,b)=>a-b);
   const median=times.length?(times[Math.floor(times.length/2)]+times[Math.floor((times.length-1)/2)])/2:0;
   const values=[
@@ -303,7 +319,7 @@ function switchView(showInsights,activity=false) {
   $('#activity').classList.toggle('active',activity);
   $('#workspace').hidden=insights||activity;
   $('#history').hidden=!activity;
-  for(const id of ['#metrics','#analysis','#insightTitle']) $(id).hidden=!insights;
+  for(const id of ['#metrics','#analysis','#insightTitle','#economics']) $(id).hidden=!insights;
   if(activity)historyView();
   window.scrollTo(0,0);
 }
@@ -319,7 +335,10 @@ function filters(){
 }
 function scenario() {
   if(live) show('import','Import sandbox reports',form('import','<label>AWB<input name="awb" required placeholder="Shipment tracking number"></label>','Import')+`<button data-act="sync">Sync 3 open cases · Page ${page}</button>`);
-  else show('new','New practice scenario',form('new',select('reason','Failure reason',reasons)+select('lang','Opening language',langs)+'<p>Use fictional details only. No external messages or bookings are made. Try pincode 411021 for a serviceable address.</p>','Start chat'));
+  else show('new','New practice scenario',form('new',
+    select('reason','Failure reason',reasons)+select('lang','Opening language',langs)+
+    select('brand','Brand policy',{'boAt':'boAt · All actions','Pilot Direct':'Pilot Direct · Cash only'})+
+    '<p>Pilot Direct sends prepaid requests and Tamil replies to a person. Use fictional details only. Try pincode 411021.</p>','Start chat'));
 }
 function mode() {
   show('mode',live?'Sandbox workspace':'Practice workspace',live?'<p>Using the configured TMS tenant. Confirmed actions update test shipments.</p><br><button data-act="logout">Back to practice</button>':

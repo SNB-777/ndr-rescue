@@ -35,7 +35,7 @@ export const practiceTransport={
 
 export async function createPractice(store,key,tenant,index,now,custom) {
   const [alias,city,brand,amount,kind,lang,age,example]=custom ?
-    ['Demo Customer','Pune','boAt',799,reasons.indexOf(custom.reason),custom.lang,0] : scenarios[index];
+    ['Demo Customer','Pune',custom.brand??'boAt',799,reasons.indexOf(custom.reason),custom.lang,0] : scenarios[index];
   const awb=custom?'ND'+crypto.randomUUID().slice(0,8).toUpperCase():'DLV'+(81734026-index*43);
   const opened=now-age*60000;
   const ndr={awb,ndr_id:'NDR'+awb,reason_code:reasons[kind],brand,address:{city},customer:{preferred_language:lang}};

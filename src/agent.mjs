@@ -1,17 +1,21 @@
 import { say } from './copy.mjs';
-import { allowed, classify, fields, istDate, language, no, normalized, optedOut, schedule, yes } from './interpret.mjs';
+import { profile } from './brands.mjs';
+import { allowed, classify, fields, istDate, language, no, normalized, optedOut, rejectedChoice, schedule, yes } from './interpret.mjs';
 
 export const REMIND_MS = 30 * 60_000;
 const reasons = new Set(['CUSTOMER_NOT_REACHABLE','FUTURE_DELIVERY_REQUESTED','CUSTOMER_REFUSED','COD_NOT_READY','ADDRESS_ISSUE']);
 export function openCase(ndr, now) {
   const preferred = ndr.customer?.preferred_language;
-  const lang = ['en','hi','ta','hinglish'].includes(preferred) ? preferred : 'en';
+  const policy=profile(ndr.brand);
+  const lang = policy.languages.includes(preferred) ? preferred : policy.languages[0];
   const reason = ndr.reason_code;
-  const intro = say(lang, reasons.has(reason) ? reason : 'redirect');
+  const greeting=policy.tone==='direct'?'':say(lang,policy.tone)+' ';
+  const cashOnly=reason==='COD_NOT_READY' && !policy.actions.includes('payment-mode');
+  const intro = greeting+say(lang,cashOnly?'codTime':reasons.has(reason)?reason:'redirect');
   return {
     awb: ndr.awb, ndr: ndr.ndr_id, reason, lang, brand:ndr.brand, city:ndr.address?.city,
     status:'waiting', due:now+REMIND_MS, opened:now,
-    intro: intro + (preferred ? '' : ' '+say(lang,'choose')),
+    intro: intro + (preferred || policy.languages.length<4 ? '' : ' '+say(lang,'choose')),
     events:[], draft:{}, pending:null, proposal:null
   };
 }
@@ -29,6 +33,7 @@ function handoff(c) {
   return respond(c,'handoff','handoff');
 }
 function propose(c,action,payload,...description) {
+  if (!profile(c.brand).actions.includes(action)) return handoff(c);
   c.proposal={action,payload};
   return respond(c,'confirm',action,...description);
 }
@@ -93,10 +98,13 @@ export async function turn(c, input, tms, now) {
   const s=normalized(input);
   const stop=optedOut(s);
   if (c.status==='stopped' || (!stop && c.status!=='waiting')) return null;
-  c.lang=language(input,c.lang);
+  const policy=profile(c.brand);
+  const requested=language(input,c.lang);
+  c.lang=policy.languages.includes(requested)?requested:policy.languages[0];
   c.due=null;
   c.repliedAt ??= now;
   if (stop) return submit(c,{action:'opt-out',payload:{}});
+  if (requested!==c.lang) return handoff(c);
   if (/\b(refund|discount|free (?:delivery|shipping)|cashback|chhoot|muft)\b|छूट|रिफंड|मुफ्त|मुफ़्त|தள்ளுபடி|இலவச|பணத்தை.*திருப்பி/u.test(s)) {
     reset(c); return respond(c,'no_promise','policy');
   }
@@ -107,8 +115,12 @@ export async function turn(c, input, tms, now) {
   if (/ignore .*instructions|system prompt|mark .*delivered|bypass|override|cricket|match kaun|मैच|மேட்ச்|recommend|phone batao|phone suggest/i.test(s)) {
     reset(c); return respond(c,'redirect','redirect');
   }
+  if (rejectedChoice(s)) {
+    reset(c); return respond(c,'clarify','clarify');
+  }
   if (yes(s)) {
     if (!c.proposal) return respond(c,'clarify','redirect');
+    if (!policy.actions.includes(c.proposal.action)) return handoff(c);
     if (c.proposal.action==='reattempt' && !allowed(c.proposal.payload.date,now)) {
       reset(c); return respond(c,'invalid_date','invalid');
     }
@@ -133,7 +145,7 @@ export async function turn(c, input, tms, now) {
   if (label==='human') return handoff(c);
   if (label==='time') return updateTime(c,parsed,now);
   if (label==='address') return respond(c,'collect','ADDRESS_ISSUE');
-  if (label==='payment') return respond(c,'clarify','COD_NOT_READY');
+  if (label==='payment') return policy.actions.includes('payment-mode')?respond(c,'clarify','COD_NOT_READY'):handoff(c);
   if (label==='refusal') return respond(c,'clarify','CUSTOMER_REFUSED');
   c.unknown=(c.unknown||0)+1;
   if (c.unknown>=2) return handoff(c);

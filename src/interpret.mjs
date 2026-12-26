@@ -1,5 +1,6 @@
 // Local interpretation. No customer text leaves the service for inference.
 export function language(text, current) {
+  if (/\b(naalaiku|naalaikku|naalai|inniku|kaalai|madhiyam|maalai|seri)\b/i.test(text)) return 'ta';
   if (/[\u0b80-\u0bff]/u.test(text)) return 'ta';
   if (/[\u0900-\u097f]/u.test(text)) return 'hi';
   if (/\b(haan|han|ji|sahi|hai|ghar|mera|maine|nahi|nhi|kal|aaj|parso[n]?|subah|shaam|dopahar|chahiye|bhai|bhej\w*|karo|pehle|galat|kam|pagal|kyun|band|do toh|toh|kya|mat|abhi|paas|kaun|achha|batao|lunga|wapas|tum|aana)\b/i.test(text)) return 'hinglish';
@@ -19,9 +20,17 @@ export function optedOut(s) {
     /\b(?:stop (?:all )?(?:messages?|messaging|texting|sending me|contacting)|(?:do not|don't|dont|never) (?:contact|text|message|send me)|(?:message|msg|sms|messages|messaging) (?:bhejna )?(?:band|mat)|band karo messages?)\b|(?:मैसेज|संदेश).*(?:बंद|मत|नहीं भेज)|(?:செய்தி|மெசேஜ்).*(?:வேண்டாம்|அனுப்பாத|நிறுத்த)/u.test(s);
 }
 export function yes(s) {
+  if (/^(हाँ|हां|जी)[ ,]+(कर दीजिए|कर दें|कन्फर्म करें)[.!।]*$|^(சரி|ஆம்)[ ,]+செய்யுங்கள்[.!]*$|^seri[.!]*$/u.test(s)) return true;
   return /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|correct|please|do it|book it|go ahead|confirm(?:ed)?|that's right|sounds good|haan|han|ji|bilkul|sahi hai|theek hai|kar do|karo|हाँ|हां|जी|सही है|ठीक है|कर दो|ஆம்|ஆமாம்|சரி|உறுதி)(?:[\s,.!।✅👍]+|$))+$|^👍$/u.test(s);
 }
 export const no = s => /^(no|nope|nahi|nhi|not correct|नहीं|இல்லை)[ .!।]*$/u.test(s);
+// A time or payment word can describe something the customer cannot accept.
+// Ask again rather than guessing which part of the message was a correction.
+export function rejectedChoice(s) {
+  if (/\b(?:can't|cannot|cant|won't|wont|unable to|unavailable|not (?:available|home|at home|on|this|next)|(?:don't|dont|do not) (?:come|deliver|send|visit)|not (?:mon|tue|wed|thu|fri|sat|sun)\w*)\b/.test(s)) return true;
+  if (/\b(?:mat (?:aana|ana|kar|dena|bhej)|(?:nahi|nhi|nahin) (?:aa|aana|hoon|hu|hoga|karna|rahu\w*|milega|milegi|possible))\b|मत (?:आ|कर|भेज)|नहीं (?:हूँ|हूं|रह|कर|आ|हो|मिल|चलेगा)/u.test(s)) return true;
+  return /வராத|மாட்டேன்|முடியாது|(?:வர|செய்ய|செலுத்த|அனுப்ப) வேண்டாம்|(?:ஆன்லைன்|ரத்து|காலை|மாலை|மதியம்).*வேண்டாம்/u.test(s);
+}
 const dayMs = 86400000;
 export const istDate = (now, offset=0) => new Date(now + 19800000 + offset*dayMs).toISOString().slice(0,10);
 export function allowed(date,now) {
@@ -39,18 +48,21 @@ export function schedule(s, now) {
   const dates = [];
   const add = offset => dates.push(istDate(now,offset));
   const rest = s.replace(/(?:the )?day after (?:tomorrow|tmrw)|\bparso[n]?\b|परसों?|(?:நாளை )?மறுநாள்/gu,()=>{add(2); return ' ';});
-  if (/\b(tomorrow|tmrw|tmr|tomorow|kal)\b|कल|நாளை/u.test(rest)) add(1);
-  if (/\b(today|aaj)\b|आज|இன்று/u.test(rest)) add(0);
+  if (/\b(tomorrow|tmrw|tmr|tomorow|kal|naalaiku|naalaikku|naalai)\b|(?:^|\s)कल(?=\s|$|[,.!?।])|நாளை/u.test(rest)) add(1);
+  if (/\b(today|aaj|inniku)\b|आज|இன்று|இன்னைக்கு/u.test(rest)) add(0);
   if (/\byesterday\b|बीते कल|நேற்று/u.test(s)) add(-1);
   for (const match of s.matchAll(/\b(\d{4}-\d\d-\d\d)\b/g)) dates.push(match[1]);
+  for (const [,day,month,year] of s.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g)) {
+    dates.push(year+'-'+month.padStart(2,'0')+'-'+day.padStart(2,'0'));
+  }
   const offset = s.match(/\b(?:in|after)\s+(\d{1,2})\s+days?\b/);
   if (offset) add(Number(offset[1]));
   const today = new Date(istDate(now)).getUTCDay();
   weekdays.forEach((pattern,i)=>{if(pattern.test(s)) add((i-today+7)%7);});
   const slots = [];
-  if (/\b(morning|subah|savera|sawere|forenoon)\b|सुबह|सवेरे|காலை/u.test(s)) slots.push('morning');
-  if (/\b(afternoon|noon|dopahar|dopaher|dophr|dupehar)\b|दोपहर|மதியம்|பிற்பகல்/u.test(s)) slots.push('afternoon');
-  if (/\b(evening|sham|shaam|eve)\b|शाम|மாலை/u.test(s)) slots.push('evening');
+  if (/\b(morning|subah|savera|sawere|forenoon|kaalai)\b|सुबह|सवेरे|காலை/u.test(s)) slots.push('morning');
+  if (/\b(afternoon|noon|dopahar|dopaher|dophr|dupehar|madhiyam)\b|दोपहर|மதியம்|பிற்பகல்/u.test(s)) slots.push('afternoon');
+  if (/\b(evening|sham|shaam|eve|maalai)\b|शाम|மாலை/u.test(s)) slots.push('evening');
   return {date:dates[0],slot:slots[0],ambiguous:new Set(dates).size>1 || slots.length>1};
 }
 

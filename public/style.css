@@ -294,6 +294,11 @@ footer{margin:12px 0 18px;font-size:11.5px}
 #pages{padding:7px;border-top:1px solid var(--line)}
 #analysis{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .insight{padding:24px}
+#economics{margin-top:16px}
+.costInputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;align-items:end}
+.costInputs label{display:grid;gap:5px;font-size:14px;color:var(--soft)}
+.costInputs input{width:100%;min-width:0;padding:10px;border:1px solid #b8c5d6;border-radius:8px;color:var(--ink);background:white;font:inherit}
+#estimate{font-weight:600;overflow-wrap:anywhere}
 .insight h2{font-size:17px}
 .insight p{margin:12px 0;color:var(--muted)}
 .plot{margin:22px 0 0}

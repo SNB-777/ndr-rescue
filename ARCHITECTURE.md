@@ -56,6 +56,12 @@ The chat records the requested prepaid outcome for evaluation. The case remains 
 
 Enable only with the deployment flag. POST /api/eval/conversations accepts awb and tms_api_key, fetches the matching NDR in that tenant and returns conversation_id plus messages. POST /api/eval/conversations/{id}/messages accepts text and waits for the actions for that turn before returning messages. Each reply is an object with a text field. Route both through the same workflow as chat. Isolate evaluator data from public demo views.
 
-## Capacity checks before deployment
+## Brand policy and reporting
+
+The server resolves the TMS brand against `src/brands.mjs`. Only fictional practice scenarios let the browser pick a profile. Defaults allow all four supported languages and shipment actions. The illustrative boAt profile uses a warmer greeting. Pilot Direct uses a formal opening and hands unsupported languages or prepaid requests to an operator. A proposal is checked at creation and confirmation. STOP bypasses these restrictions. Profiles are code configuration and require redeployment.
+
+The desk counts verified reattempts and address updates once per resolved case on the current page. Confirmed returns count only toward resolution. Pending payment links count toward neither. The cost calculator divides page spend by accepted actions and separately by the operator's carrier-confirmed delivery count within that group. Missing or zero confirmations cannot establish a rescue cost. Inputs remain in browser memory and clear when the page cohort changes. This is a reconciliation aid, not an estimate of causal RTO reduction.
+
+## Capacity checks
 
 At three events per minute, 2,000 events take at least 667 polls, about 11 hours. Each silent case needs a reminder and a handoff. Eight scheduled updates per minute allow six for steady arrivals and two for catching up under ideal conditions. The TMS allows 30 requests per minute per key. Reserve capacity for interactive turns. Check deployment against [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [D1 quotas](https://developers.cloudflare.com/d1/platform/pricing/) and [model quotas](https://developers.cloudflare.com/workers-ai/platform/pricing/). Measure latency from an incognito browser and replay the evaluation hooks against a separate tenant before submission.

@@ -4,6 +4,12 @@ India AI Open · Forward Deployed Engineer · Build
 
 A pilot to recover failed cash-on-delivery shipments through multilingual web chat. Relay is the operator inbox. It runs locally with a practice workspace and optional sandbox integration. [Open the live demo](https://relay-ndr-rescue.relaydesk-0e64f771.workers.dev). Practice needs no login.
 
+## Two-minute review
+
+1. Open the [practice desk](https://relay-ndr-rescue.relaydesk-0e64f771.workers.dev). No login is required. Open Aarav's customer chat, reject the proposal and request a valid day and slot. Confirm and inspect the timeline.
+2. In **New scenario**, choose Cash unavailable and Pilot Direct. Ask to pay online. A person takes over the case for review. Repeat with boAt to see the confirmation flow and pending payment state. Neither test contacts a real customer.
+3. Under **Insights**, try ₹12 total spend and one confirmed delivery on a fresh practice page. Two accepted actions give ₹6 per action and ₹12 per confirmed rescue. The ₹10 review threshold applies to the latter. These are example inputs. Production costs and delivery outcomes require external reconciliation.
+
 ## Run locally
 
 Use Node.js 24. No dependency installation or credentials are needed for the offline tests.
@@ -58,7 +64,7 @@ This uses the organizer's sandbox. On a fresh run it creates one tenant and a sy
 
 Keep the ignored `.local/` directory private. Its `probe-private.json` contains the sandbox credential in plaintext for this local probe only. The separate report contains response shapes, counts and checks. Never upload local state, the pilot pack or API keys. The deployed service must use server-side secret storage.
 
-## Verified scope · 22 December 2026
+## Verified scope · 26 December 2026
 
 - Live sandbox with a synthetic NDR. The feed returned a data array and a page cursor. The AWB query matched one record. The pincode response exposed valid and serviceable flags. Shipment history contained one entry before scheduling, two after and two after replay. This covers a repeated key. Response loss was simulated separately.
 - Offline client tests cover pagination, local quota management, transient errors, unsafe writes, scheduling dates and a lost successful response.
@@ -91,3 +97,5 @@ See [discovery](docs/discovery.md) and [architecture](ARCHITECTURE.md).
 22 December 2026 - Codex integrated the selected navy and orange interface, the generated courier illustration, the shipment review queue and the Activity view. Local browser checks with fictional data covered a rejected morning proposal followed by one verified evening reattempt, draft preservation during takeover and STOP. The local practice service simulated the transport responses. The activity feed and metrics cover the current page.
 
 23 December 2026 - Codex investigated overdue reminders, batched the D1 reads and added an overlapping scheduler test. All 39 local tests passed. The deployed worker still has a backlog from the earlier four-action limit.
+
+26 December 2026 — Codex added rejection and date parsing tests, brand routing and the cost calculator. A first change misclassified six Hindi abuse examples. Moving abuse handling ahead of time rejection restored 300/300 development cases. The local suite passed 46 tests. Browser checks covered the cash-only handoff and ₹10 threshold. No external model receives customer messages.
