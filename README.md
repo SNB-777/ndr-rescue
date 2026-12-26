@@ -26,6 +26,7 @@ Relay saves the operation **before** sending it. Retries reuse its ID. If Relay 
 
 | Evidence | What it measures |
 | --- | --- |
+| [**5/5 live checks**](tools/check-eval.mjs) | Fresh sandbox shipments through both public evaluator routes. Each timeline recorded one failure and one action. |
 | [**54 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
 | [**300/300 outcomes**](tools/replay.mjs) | Supplied development conversations. Hidden-case accuracy is unknown. |
 | [**2,000 NDRs imported**](docs/discovery.md) | Sandbox volume. Actual delivery requires carrier confirmation. |
@@ -71,7 +72,7 @@ The [replay](tools/replay.mjs) checks the outcome, write count, confirmations an
 
 The [additional challenge set](tools/challenge.mjs) covers 25 fictional conversations per language. The first run passed 96/100. After fixing four phrasing gaps all 100 passed. Both sets are development evidence.
 
-The [live harness](tools/check-eval.mjs) exercises [both evaluator endpoints](ARCHITECTURE.md#evaluator-contract). A prior deployment passed all five sandbox checks. The latest release passed all five hosted practice flows. A fresh sandbox run was blocked by HTTP 500 during tenant creation.
+The [live harness](tools/check-eval.mjs) exercises [both evaluator endpoints](ARCHITECTURE.md#evaluator-contract). On 26 December, release [d59270d](https://github.com/SNB-777/ndr-rescue/commit/d59270d) passed five fresh sandbox checks after tenant creation recovered. Independent shipment reads verified an evening reattempt, a prepaid link with payment still pending, a return, an address correction and STOP. The opted-out conversation stayed silent on a follow-up message.
 
 </details>
 
