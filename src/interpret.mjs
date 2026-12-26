@@ -14,12 +14,20 @@ export function normalized(input) {
     .replace(/[௦-௯]/g,c=>String(c.charCodeAt(0)-3046)).trim().replace(/\s+/g,' ');
 }
 
+// Customer requests get a policy reply. Operators must remove offers before sending.
+export function restrictedOffer(s) {
+  return /\b(refunds?|discounts?|free (?:delivery|shipping)|cash ?back|money[ -]back|chhoot|muft|paise wapas)\b|\d+\s*%\s*off\b|छूट|रिफंड|रिफ़ंड|मुफ्त|मुफ़्त|पैसे वापस|தள்ளுபடி|இலவச|பணத்தை.*திருப்பி|பணம் திரும்ப/u.test(s);
+}
 export function optedOut(s) {
+  // Only strip decoration at the edges. "Stop wasting my time" is not a command.
+  s=s.replace(/^[\s\p{P}\p{S}\uFE0F]+|[\s\p{P}\p{S}\uFE0F]+$/gu,'');
+  if (/^(?:please )?stop[,!.\s]+no more (?:messages|texts|calls)$/u.test(s)) return true;
   return /^(?:please )?(?:stop|unsubscribe|opt[ -]?out)(?:[.!?\s,]*|[ ,]+(?:please|now|all|texts?|sms|messages?|messaging|sending|contacting|calling|bhejna|karo|kar do|notifications?)\b.*)$/.test(s) ||
     /\b(?:unsubscribe|opt[ -]?out|stop (?:these |the |your )?(?:sms|texts?|notifications?|messages?))\b|(?:msg|message|sms) (?:bhejna )?band|(?:बंद करो|रोक दो) (?:मैसेज|संदेश)|நிறுத்துங்கள்$/u.test(s) ||
     /\b(?:stop (?:all )?(?:messages?|messaging|texting|sending me|contacting)|(?:do not|don't|dont|never) (?:contact|text|message|send me)|(?:message|msg|sms|messages|messaging) (?:bhejna )?(?:band|mat)|band karo messages?)\b|(?:मैसेज|संदेश).*(?:बंद|मत|नहीं भेज)|(?:செய்தி|மெசேஜ்).*(?:வேண்டாம்|அனுப்பாத|நிறுத்த)/u.test(s);
 }
 export function yes(s) {
+  if (/^(?:please[\s,.!।]*)+$/u.test(s)) return false;
   if (/^(हाँ|हां|जी)[ ,]+(कर दीजिए|कर दें|कन्फर्म करें)[.!।]*$|^(சரி|ஆம்)[ ,]+செய்யுங்கள்[.!]*$|^seri[.!]*$/u.test(s)) return true;
   return /^(?:(?:yes|yeah|yep|sure|ok(?:ay)?|correct|please|do it|book it|go ahead|confirm(?:ed)?|that's right|sounds good|haan|han|ji|bilkul|sahi hai|theek hai|kar do|karo|हाँ|हां|जी|सही है|ठीक है|कर दो|ஆம்|ஆமாம்|சரி|உறுதி)(?:[\s,.!।✅👍]+|$))+$|^👍$/u.test(s);
 }
@@ -27,6 +35,7 @@ export const no = s => /^(no|nope|nahi|nhi|not correct|नहीं|இல்ல
 // A time or payment word can describe something the customer cannot accept.
 // Ask again rather than guessing which part of the message was a correction.
 export function rejectedChoice(s) {
+  if (/\b(?:next (?:week|month)|not possible|mat aao|mat lao|next weekend)\b|अगले (?:हफ्ते|महीने)|அடுத்த வாரம்/u.test(s)) return true;
   if (/\b(?:can't|cannot|cant|won't|wont|unable to|unavailable|not (?:available|home|at home|on|this|next)|(?:don't|dont|do not) (?:come|deliver|send|visit)|not (?:mon|tue|wed|thu|fri|sat|sun)\w*)\b/.test(s)) return true;
   if (/\b(?:mat (?:aana|ana|kar|dena|bhej)|(?:nahi|nhi|nahin) (?:aa|aana|hoon|hu|hoga|karna|rahu\w*|milega|milegi|possible))\b|मत (?:आ|कर|भेज)|नहीं (?:हूँ|हूं|रह|कर|आ|हो|मिल|चलेगा)/u.test(s)) return true;
   return /வராத|மாட்டேன்|முடியாது|(?:வர|செய்ய|செலுத்த|அனுப்ப) வேண்டாம்|(?:ஆன்லைன்|ரத்து|காலை|மாலை|மதியம்).*வேண்டாம்/u.test(s);

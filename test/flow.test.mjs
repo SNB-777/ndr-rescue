@@ -161,6 +161,51 @@ test('one reminder then silent handoff survives repeated scheduler calls',async 
   assert.equal(c.events.filter(e=>e.type==='agent').length,2);
   assert.deepEqual((await f.msg(id,'Friday afternoon')).messages,[]);
 });
+test('a generic acknowledgement cannot prove an address change or return',async t=>{
+  for(const text of ['Return this parcel','Flat 12, Lake Road, near City Park, 411021']){
+    const f=fixture(t,{response:{status:'NDR'},readback:{status:'NDR'}});
+    const {conversation_id:id}=await f.start();
+    await f.msg(id,text);
+    await f.msg(id,'yes');
+    const c=await f.get(id);
+    assert.equal(f.writes.length,1);
+    assert.equal(c.status,'human');
+    assert.ok(c.uncertain);
+    assert.equal(c.resolvedAt,undefined);
+    assert.ok(c.events.some(e=>e.type==='write_uncertain'));
+  }
+});
+
+test('a sparse success can still be verified by reading the shipment once',async t=>{
+  const f=fixture(t,{response:{status:'NDR'},readback:{status:'RTO_CONFIRMED'}});
+  const {conversation_id:id}=await f.start();
+  await f.msg(id,'return the parcel');
+  await f.msg(id,'yes');
+  assert.equal((await f.get(id)).status,'resolved');
+  assert.equal(f.writes.length,1);
+});
+
+test('a polite filler or an unsupported correction cannot authorize the previous proposal',async t=>{
+  for(const [request,edit] of [['return it','please'],['tomorrow evening','next week morning'],
+    ['tomorrow evening','kal mat aao'],['tomorrow evening','not possible in the morning']]){
+    const f=fixture(t);
+    const {conversation_id:id}=await f.start();
+    for(const text of [request,edit,'yes']) await f.msg(id,text);
+    assert.equal(f.writes.length,0,edit);
+  }
+});
+
+test('STOP with emoji or punctuation suppresses contact and cancels a live proposal',async t=>{
+  for(const command of ['STOP 🙏','STOP!!! 🛑','please stop.','STOP, no more messages']){
+    const f=fixture(t);
+    const {conversation_id:id}=await f.start();
+    await f.msg(id,'tomorrow evening');
+    await f.msg(id,command);
+    assert.deepEqual(f.writes.map(w=>w.action),['opt-out'],command);
+    assert.deepEqual((await f.msg(id,'yes')).messages,[]);
+  }
+});
+
 test('failed write requires evidence. An unverified result goes to the desk',async t=>{
   for (const snapshot of [{},{next_attempt:{date:'2026-12-23',slot:'morning'}}]) {
     const f=fixture(t,{fail:true,snapshot});

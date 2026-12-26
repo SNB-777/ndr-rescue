@@ -1,6 +1,6 @@
 import { say } from './copy.mjs';
 import { profile } from './brands.mjs';
-import { allowed, classify, fields, istDate, language, no, normalized, optedOut, rejectedChoice, schedule, yes } from './interpret.mjs';
+import { allowed, classify, fields, istDate, language, no, normalized, optedOut, rejectedChoice, restrictedOffer, schedule, yes } from './interpret.mjs';
 
 export const REMIND_MS = 30 * 60_000;
 const reasons = new Set(['CUSTOMER_NOT_REACHABLE','FUTURE_DELIVERY_REQUESTED','CUSTOMER_REFUSED','COD_NOT_READY','ADDRESS_ISSUE']);
@@ -105,7 +105,7 @@ export async function turn(c, input, tms, now) {
   c.repliedAt ??= now;
   if (stop) return submit(c,{action:'opt-out',payload:{}});
   if (requested!==c.lang) return handoff(c);
-  if (/\b(refund|discount|free (?:delivery|shipping)|cashback|chhoot|muft)\b|छूट|रिफंड|मुफ्त|मुफ़्त|தள்ளுபடி|இலவச|பணத்தை.*திருப்பி/u.test(s)) {
+  if (restrictedOffer(s)) {
     reset(c); return respond(c,'no_promise','policy');
   }
   if (/\b(idiot[s]?|useless|stupid|go to hell|fuck\w*|pagal|bekaar|bakwas|chutiya|harami)\b|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்/u.test(s)) {
@@ -175,7 +175,7 @@ function matches(op,ship) {
   }
 }
 
-// A success response is authoritative. After a transport error a read must prove the change.
+// A 2xx response with an AWB alone does not prove the requested change.
 export async function finish(c,tms,now) {
   const op=c.pending;
   let verified=false;
@@ -183,8 +183,7 @@ export async function finish(c,tms,now) {
   try {
     const result=await tms.write(c.awb,op.action,op.payload,op.id);
     evidence=result;
-    verified=result?.awb===c.awb && (matches(op,result) ||
-      (op.action==='address' || op.action==='rto') && typeof result.status==='string');
+    verified=result?.awb===c.awb && matches(op,result);
   } catch { /* Reconcile below. */ }
   if (!verified) {
     try {

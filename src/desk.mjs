@@ -2,6 +2,7 @@ import {service,Problem} from './service.mjs';
 import {identity,repository,sharedGate} from './store.mjs';
 import {client} from './tms.mjs';
 import {event} from './agent.mjs';
+import {normalized,restrictedOffer} from './interpret.mjs';
 import {seed,practiceTransport,createPractice,reasons} from './practice.mjs';
 
 const refuse=(code=403,word='forbidden')=>{throw new Problem(code,word);};
@@ -84,7 +85,7 @@ export async function desk(request,env,options={}) {
     event(c,now(),'resume_agent','operator');
   } else if(action==='operator' && c.status==='human') {
     if(typeof text!=='string'||!text.trim()||text.length>1200) refuse(400,'invalid_text');
-    if(/\b(refund|discount|free delivery|cashback|muft|chhoot)\b|छूट|रिफंड|मुफ़्त|தள்ளுபடி|இலவச|பணம் திரும்ப/iu.test(text)) refuse(400,'restricted_offer');
+    if(restrictedOffer(normalized(text))) refuse(400,'restricted_offer');
     event(c,now(),'operator',text.trim());
   } else refuse(409,'action_unavailable');
   await store.save(c);

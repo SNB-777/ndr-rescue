@@ -14,6 +14,7 @@ for await (const line of readline.createInterface({input:process.stdin})) {
     async write(awb,action,payload,id) {
       writes.push({action,payload,id});
       if(action==='payment-mode') return {awb,status:'NDR',payment_mode:'PREPAID_PENDING',payment_link:'https://example.invalid/synthetic'};
+      if(action==='rto') return {awb,status:'RTO_CONFIRMED'};
       return {awb,status:'ok',next_attempt:payload,address:payload,payment_mode:payload.mode,opted_out:action==='opt-out'};
     }
   };

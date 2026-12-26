@@ -26,7 +26,7 @@ Relay saves the operation **before** sending it. Retries reuse its ID. If Relay 
 
 | Evidence | What it measures |
 | --- | --- |
-| [**46 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
+| [**50 tests passing**](test) | Includes concurrent confirmations, opt-out during takeover and lost replies. |
 | [**300/300 outcomes**](tools/replay.mjs) | Supplied development conversations. Hidden-case accuracy is unknown. |
 | [**2,000 NDRs imported**](docs/discovery.md) | Sandbox volume. Actual delivery requires carrier confirmation. |
 
@@ -78,7 +78,7 @@ The [live harness](tools/check-eval.mjs) exercises [both evaluator endpoints](AR
 | --- | --- |
 | 22 Dec | ChatGPT and Codex helped analyse the pilot, build the workflow, design the console and generate the courier illustration. Sandbox readback exposed a pending payment link, so the desk now separates link issuance from payment. |
 | 23 Dec | Codex traced a reminder backlog, batched database reads and added a test for overlapping scheduler runs. The deployed scheduler processed eight updates in a sampled minute. |
-| 26 Dec | Codex helped test multilingual corrections, brand policies and cost calculations. Replay exposed six Hindi abuse regressions. Reordering the checks restored all 300 outcomes. Codex also prepared the documentation and animated retry diagram. |
+| 26 Dec | Codex helped test multilingual corrections, brand policies and cost calculations. Replay exposed six Hindi abuse regressions. Reordering the checks restored all 300 outcomes. Codex prepared the documentation and retry diagram. Further checks caught generic write acknowledgements, ambiguous consent and decorated STOP commands. Regression tests cover all three. |
 
 At runtime a [local classifier](src/interpret.mjs) helps route unclear language. It cannot approve a write. No customer messages go to an external language model.
 

@@ -50,7 +50,9 @@ test('takeover pauses automation, records both sides and invalidates the stale p
   assert.equal(proposal,'reattempt');
   await request({action:'take',id});
   await request({action:'customer',id,text:'yes'});
-  await request({action:'operator',id,text:'Free delivery today'},400);
+  for(const text of ['Free delivery today','10% off','Free shipping','Full money back','मुफ्त डिलीवरी','பணம் திரும்ப']){
+    await request({action:'operator',id,text},400);
+  }
   await request({action:'operator',id,text:'Please confirm the new day.'});
   advance(65*60000); await sweep();
   const c=await selected();
