@@ -16,3 +16,8 @@ dist/
 *credentials*
 *.har
 *.csv
+
+# Local development guidance and work notes
+/.agents/
+/AGENTS.md
+/docs/checkpoint.md
